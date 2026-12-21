@@ -43,6 +43,12 @@
     </header>
 
     <div class="painel-corpo">
+      <!-- Tela de sugestões: só aparece se a dona marcar produtos no painel -->
+      <div class="sugestoes" id="sugestoes" hidden>
+        <h3 id="sug-titulo">Que tal levar também?</h3>
+        <p class="dica" id="sug-texto" hidden></p>
+        <div id="sug-lista"></div>
+      </div>
       <ul class="itens" id="itens"></ul>
 
       <form id="form" novalidate>
@@ -119,6 +125,7 @@
       <p class="erro" id="erro" role="alert"></p>
       <div class="linha-total"><span>Total</span><strong id="rodape-total"></strong></div>
       <button class="enviar" type="submit" form="form" id="enviar">Enviar pedido pelo WhatsApp</button>
+      <button class="enviar" type="button" id="sug-continuar" hidden>Continuar para o pedido</button>
     </footer>
   </section>
 </div>

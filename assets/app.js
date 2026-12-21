@@ -7,6 +7,7 @@
   var produtos = carregar(P + "produtos") || window.UAI_PRODUTOS || [];
   var carrinho = carregar(P + "carrinho") || {};
   var pagamento = "";
+  var sugVista = false; // tela de sugestões já passou neste pedido
   var $ = function (s) { return document.querySelector(s); };
 
   function carregar(k) { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } }
@@ -47,10 +48,11 @@
 
   function desenharLista() {
     var termo = slug($("#busca").value.trim());
-    var lista = termo ? produtos.filter(function (p) { return slug(p.nome + " " + p.cat + " " + (p.desc || "")).indexOf(termo) >= 0; }) : produtos;
+    var noCardapio = produtos.filter(function (p) { return p.sug !== 2; }); // sug 2 = só na tela de sugestões
+    var lista = termo ? noCardapio.filter(function (p) { return slug(p.nome + " " + p.cat + " " + (p.desc || "")).indexOf(termo) >= 0; }) : noCardapio;
     var html = "";
     if (!termo) {
-      var dest = produtos.filter(function (p) { return p.destaque; });
+      var dest = noCardapio.filter(function (p) { return p.destaque; });
       if (dest.length) html += '<section class="secao" id="cat-destaques"><h2>Destaques</h2>' + dest.map(linhaProduto).join("") + "</section>";
     }
     categorias(lista).forEach(function (c) {
@@ -61,7 +63,7 @@
   }
 
   function desenharCategorias() {
-    $("#categorias").innerHTML = categorias(produtos).map(function (c) {
+    $("#categorias").innerHTML = categorias(produtos.filter(function (p) { return p.sug !== 2; })).map(function (c) {
       return '<a href="#cat-' + slug(c) + '">' + esc(c) + "</a>";
     }).join("");
   }
@@ -112,6 +114,25 @@
     $("#barra-total").textContent = brl(subtotal());
     desenharLista();
     if (!$("#painel").hidden) desenharPedido();
+    if (emSugestoes()) desenharSugestoes();
+  }
+
+  /* ---------- Tela de sugestões (antes de fechar o pedido) ---------- */
+  function produtosSugestao() { return produtos.filter(function (p) { return p.sug === 1 || p.sug === 2; }); }
+  function emSugestoes() { var s = $("#sugestoes"); return !!s && !s.hidden; }
+  function desenharSugestoes() {
+    $("#sug-titulo").textContent = C.sugTitulo || "Que tal levar também?";
+    $("#sug-texto").textContent = C.sugTexto || "";
+    $("#sug-texto").hidden = !C.sugTexto;
+    $("#sug-lista").innerHTML = produtosSugestao().map(linhaProduto).join("");
+  }
+  function mostrarSugestoes(sim) {
+    $("#sugestoes").hidden = !sim;
+    $("#sug-continuar").hidden = !sim;
+    $("#itens").hidden = sim; $("#form").hidden = sim; $("#enviar").hidden = sim;
+    $(".linha-total").hidden = sim;
+    if (sim) desenharSugestoes();
+    $(".painel-corpo").scrollTop = 0;
   }
 
   /* ---------- Painel do pedido ---------- */
@@ -136,6 +157,7 @@
   function abrirPainel() {
     $("#painel").hidden = false;
     document.body.style.overflow = "hidden";
+    if ($("#sugestoes")) mostrarSugestoes(!sugVista && produtosSugestao().length > 0);
     desenharPedido();
   }
   function fecharPainel() {
@@ -312,6 +334,7 @@
     $("#painel-rodape").hidden = true;
     carrinho = {};
     salvar(P + "carrinho", carrinho);
+    sugVista = false;
     btn.disabled = false;
     btn.textContent = "Enviar pedido pelo WhatsApp";
 
@@ -355,6 +378,8 @@
         if (j && j.config) {
           if (j.config.chave_pix) C.chavePix = String(j.config.chave_pix);
           if (j.config.pix_nome) C.pixNome = String(j.config.pix_nome);
+          C.sugTitulo = j.config.sugestao_titulo || "";
+          C.sugTexto = j.config.sugestao_texto || "";
           desenharPix();
         }
         if (j && j.ok && j.produtos && j.produtos.length) {
@@ -375,6 +400,7 @@
     if (b.hasAttribute("data-fechar")) { fecharPainel(); return; }
     if (b.hasAttribute("data-fechar-troca")) { $("#troca").hidden = true; return; }
     if (b.id === "barra-carrinho") { abrirPainel(); return; }
+    if (b.id === "sug-continuar") { sugVista = true; mostrarSugestoes(false); desenharPedido(); return; }
     if (b.id === "pix-copiar") { copiarPix(); return; }
     if (b.hasAttribute("data-pag")) { escolherPagamento(b.getAttribute("data-pag")); return; }
     if (b.hasAttribute("data-chave")) { mudar(b.getAttribute("data-chave"), +b.getAttribute("data-delta")); return; }

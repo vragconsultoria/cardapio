@@ -155,6 +155,9 @@ form input:focus,form textarea:focus{outline:2px solid var(--azul);border-color:
 }
 .barra-carrinho[hidden]{display:none}
 .pronto{text-align:center;padding:24px 4px}
+.sugestoes h3{font-size:20px;margin:4px 0 4px;color:var(--azul-noite)}
+.sugestoes .dica{margin:0 0 10px}
+.sugestoes .produto{padding-left:0;padding-right:0}
 .pronto h3{font-size:22px;margin:0 0 8px;color:var(--azul-noite)}
 .pronto p{color:var(--cinza);margin:0 0 18px}
 a.enviar{display:block;text-decoration:none;text-align:center;margin-bottom:8px}

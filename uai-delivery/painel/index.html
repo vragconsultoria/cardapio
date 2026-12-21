@@ -17,6 +17,13 @@
   html,body{margin:0;height:100%;background:#0a1a44;overflow:hidden}
   iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#0a1a44}
   #carregando{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:16px system-ui,sans-serif}
+  #faixa{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:5;display:flex;align-items:center;gap:8px;
+    background:#ffc400;color:#0a1a44;border-radius:14px;padding:8px 8px 8px 14px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+  #faixa[hidden]{display:none}
+  #faixa span{flex:1}
+  #faixa button{border:0;border-radius:10px;font:700 15px system-ui,sans-serif;padding:10px 14px;cursor:pointer}
+  #faixa-ativar{background:#0a1a44;color:#fff}
+  #faixa-fechar{background:transparent;color:#0a1a44;padding:10px 8px!important}
 </style>
 </head>
 <body>
@@ -24,8 +31,78 @@
 <div id="carregando">Abrindo o painel…</div>
 <iframe id="painel" title="Painel Uai Delivery" allow="clipboard-write; autoplay"
   src="https://script.google.com/macros/s/AKfycbwvT3gfJ4PZAWUbQvbCPVZnuJUi8dc_mS-4twBgwYdshkCW6OzQ0LI5TG6sxe2n13to/exec"></iframe>
+<div id="faixa" hidden><span>🔔 Receber aviso com som a cada pedido novo</span><button id="faixa-ativar">Ativar</button><button id="faixa-fechar" aria-label="Agora não">✕</button></div>
 <script>
-  document.getElementById("painel").addEventListener("load", function () { document.getElementById("carregando").remove(); });
+  document.getElementById("painel").addEventListener("load", function () { var c = document.getElementById("carregando"); if (c) c.remove(); });
+
+  /* Aviso de pedido no celular: este app pede a permissão e cria a inscrição; o painel (com login) guarda na planilha. */
+  (function () {
+    var ORIGEM_PAINEL = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
+    var painel = null, origem = "", chave = "", reg = null, faixaFechada = false;
+    var faixa = document.getElementById("faixa");
+
+    function falar(m) { if (painel) painel.postMessage(m, origem); }
+    function estado(e, detalhe) {
+      falar({ tipo: "uai-estado", estado: e, detalhe: detalhe || "" });
+      faixa.hidden = !(e === "desligado" && !faixaFechada);
+    }
+    function suporte() { return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window; }
+    function bytesDaChave(b64) {
+      var s = atob(b64.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b64.length + 3) % 4));
+      var out = new Uint8Array(s.length);
+      for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+      return out;
+    }
+    function mesmaChave(sub) {
+      var k = sub.options && sub.options.applicationServerKey;
+      if (!k) return true;
+      var a = new Uint8Array(k), b = bytesDaChave(chave);
+      if (a.length !== b.length) return false;
+      for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+      return true;
+    }
+    function registrar() {
+      return reg ? Promise.resolve(reg) : navigator.serviceWorker.register("sw.js").then(function () {
+        return navigator.serviceWorker.ready;
+      }).then(function (r) { reg = r; return r; });
+    }
+    function enviarInscricao(sub) {
+      falar({ tipo: "uai-inscricao", inscricao: sub.toJSON(), aparelho: navigator.userAgent.slice(0, 120) });
+    }
+    function verificar() {
+      if (!suporte()) { estado("sem-suporte"); return; }
+      if (Notification.permission === "denied") { estado("bloqueado"); return; }
+      registrar().then(function (r) { return r.pushManager.getSubscription(); }).then(function (sub) {
+        if (sub && !mesmaChave(sub)) return sub.unsubscribe().then(function () { estado("desligado"); });
+        if (sub && Notification.permission === "granted") { faixa.hidden = true; enviarInscricao(sub); return; }
+        estado("desligado");
+      }).catch(function (err) { estado("erro", String(err && err.message || err)); });
+    }
+    function ativar() {
+      if (!suporte()) { estado("sem-suporte"); return; }
+      var pedido;
+      try { pedido = Notification.requestPermission(); } catch (e) { pedido = null; }
+      Promise.resolve(pedido).then(function (p) {
+        p = p || Notification.permission;
+        if (p === "denied") { estado("bloqueado"); return; }
+        if (p !== "granted") { faixaFechada = false; estado("desligado"); return; }
+        return registrar().then(function (r) {
+          return r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesDaChave(chave) });
+        }).then(enviarInscricao);
+      }).catch(function (err) { estado("erro", String(err && err.message || err)); });
+    }
+
+    window.addEventListener("message", function (e) {
+      if (!ORIGEM_PAINEL.test(e.origin) || !e.data || typeof e.data !== "object") return;
+      painel = e.source; origem = e.origin;
+      var m = e.data;
+      if (m.tipo === "uai-painel" && m.chave) { chave = String(m.chave); verificar(); }
+      else if (m.tipo === "uai-ativar" && chave) ativar();
+      else if (m.tipo === "uai-inscricao-ok") faixa.hidden = true;
+    });
+    document.getElementById("faixa-ativar").addEventListener("click", ativar);
+    document.getElementById("faixa-fechar").addEventListener("click", function () { faixaFechada = true; faixa.hidden = true; });
+  })();
 </script>
 </body>
 </html>
