@@ -1,0 +1,183 @@
+:root{
+  --azul-noite:#0a1a44;
+  --azul:#12357f;
+  --azul-claro:#e8eefb;
+  --amarelo:#ffc21a;
+  --amarelo-escuro:#e0a500;
+  --texto:#16203a;
+  --cinza:#667089;
+  --linha:#e3e7f0;
+  --fundo:#f4f6fb;
+  --verde:#1f9d55;
+  --raio:14px;
+  /* Espaço extra embaixo (era para o selo do Netlify; no GitHub Pages não há selo). */
+  --selo:0px;
+}
+*{box-sizing:border-box}
+html{scroll-behavior:smooth}
+body{
+  margin:0;background:var(--fundo);color:var(--texto);
+  font-family:system-ui,-apple-system,"Segoe UI",Roboto,"Helvetica Neue",Arial,sans-serif;
+  font-size:16px;line-height:1.4;-webkit-font-smoothing:antialiased;
+  padding-bottom:calc(96px + var(--selo));
+}
+button{font:inherit;cursor:pointer}
+input,textarea{font:inherit}
+
+/* Topo */
+.topo{
+  background:radial-gradient(120% 90% at 50% 0%,#1b4cb8 0%,var(--azul-noite) 70%);
+  text-align:center;padding:14px 16px 18px;
+}
+.logo{width:min(340px,86vw);height:auto;display:block;margin:0 auto;border-radius:12px}
+.slogan{margin:8px 0 0;color:#fff;font-weight:700;font-style:italic;letter-spacing:.2px}
+
+/* Categorias */
+.categorias{
+  position:sticky;top:0;z-index:5;background:#fff;border-bottom:1px solid var(--linha);
+  display:flex;gap:8px;overflow-x:auto;padding:10px 12px;scrollbar-width:none;
+}
+.categorias::-webkit-scrollbar{display:none}
+.categorias a{
+  flex:0 0 auto;text-decoration:none;color:var(--azul);background:var(--azul-claro);
+  padding:8px 14px;border-radius:999px;font-weight:600;font-size:15px;
+}
+.categorias a.ativa{background:var(--azul);color:#fff}
+
+main{max-width:720px;margin:0 auto;padding:0 12px}
+.busca{padding:14px 0 4px}
+.busca input{
+  width:100%;padding:12px 14px;border:1px solid var(--linha);border-radius:var(--raio);background:#fff;
+}
+
+/* Lista */
+.secao h2{font-size:19px;margin:22px 4px 10px;color:var(--azul-noite)}
+.produto{
+  background:#fff;border:1px solid var(--linha);border-radius:var(--raio);
+  padding:14px;margin-bottom:10px;display:flex;align-items:center;gap:12px;
+}
+.produto .info{flex:1;min-width:0}
+.produto h3{font-size:16px;margin:0 0 2px;font-weight:600}
+.produto .desc{margin:0 0 4px;color:var(--cinza);font-size:14px}
+.produto .preco{font-weight:700;color:var(--azul-noite)}
+.produto .preco small{color:var(--cinza);font-weight:400}
+.ctrl{display:flex;align-items:center;gap:6px}
+.ctrl button{
+  width:40px;height:40px;border-radius:12px;border:0;font-size:22px;font-weight:700;line-height:1;
+}
+.ctrl .mais{background:var(--amarelo);color:var(--azul-noite)}
+.ctrl .menos{background:var(--azul-claro);color:var(--azul)}
+.ctrl .n{min-width:22px;text-align:center;font-weight:700}
+.vazio{color:var(--cinza);text-align:center;padding:30px 0}
+
+/* Barra do carrinho */
+.barra-carrinho{
+  position:fixed;left:12px;right:12px;bottom:calc(12px + var(--selo) + env(safe-area-inset-bottom));z-index:10;
+  max-width:696px;margin:0 auto;border:0;border-radius:16px;
+  background:var(--azul-noite);color:#fff;padding:14px 16px;
+  display:flex;align-items:center;gap:12px;font-size:17px;box-shadow:0 8px 24px rgba(10,26,68,.35);
+}
+.barra-carrinho span:nth-child(2){flex:1;text-align:left;font-weight:600}
+.barra-carrinho .qtd{
+  background:var(--amarelo);color:var(--azul-noite);border-radius:999px;min-width:28px;height:28px;
+  display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;padding:0 6px;
+}
+
+/* Painel do pedido */
+.painel{position:fixed;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center}
+.painel[hidden]{display:none}
+.painel-fundo{position:absolute;inset:0;background:rgba(10,26,68,.55)}
+.painel-caixa{
+  position:relative;background:#fff;width:100%;max-width:720px;max-height:100%;
+  border-radius:18px 18px 0 0;display:flex;flex-direction:column;
+}
+.painel-topo{display:flex;align-items:center;gap:8px;padding:12px;border-bottom:1px solid var(--linha)}
+.painel-topo h2{margin:0;font-size:18px}
+.voltar{border:0;background:var(--azul-claro);color:var(--azul);width:40px;height:40px;border-radius:12px;font-size:20px}
+.painel-corpo{overflow-y:auto;padding:12px 16px calc(24px + env(safe-area-inset-bottom))}
+.itens{list-style:none;margin:0 0 8px;padding:0}
+.itens li{display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--linha)}
+.itens .nome{flex:1;font-size:15px}
+.itens .nome small{display:block;color:var(--cinza)}
+.itens .valor{font-weight:700;white-space:nowrap}
+
+form h3{font-size:16px;margin:18px 0 8px;color:var(--azul-noite)}
+form label{display:block;font-size:14px;color:var(--cinza);margin-bottom:10px}
+form input,form textarea{
+  display:block;width:100%;margin-top:4px;padding:12px;border:1px solid var(--linha);border-radius:12px;
+  color:var(--texto);background:#fff;font-size:16px;
+}
+form input:focus,form textarea:focus{outline:2px solid var(--azul);border-color:transparent}
+.duas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.opcoes{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+.opcoes button{
+  border:1px solid var(--linha);background:#fff;border-radius:12px;padding:10px 14px;font-weight:600;color:var(--texto);
+}
+.opcoes button.sel{border-color:var(--azul);background:var(--azul-claro);color:var(--azul)}
+.resumo{background:var(--fundo);border-radius:12px;padding:12px 14px;margin:14px 0}
+.resumo div{display:flex;justify-content:space-between;padding:3px 0}
+.resumo .total{font-weight:800;font-size:18px;border-top:1px solid var(--linha);margin-top:6px;padding-top:8px}
+.erro{color:#c0392b;font-weight:600;min-height:1em;margin:0 0 8px}
+.enviar{
+  width:100%;border:0;border-radius:14px;padding:16px;font-size:17px;font-weight:800;
+  background:var(--verde);color:#fff;
+}
+.enviar:disabled{opacity:.6}
+.aviso{text-align:center;color:var(--cinza);font-size:13px;margin:8px 0 0}
+
+/* Escolha de garrafa */
+.mini{
+  position:relative;background:#fff;width:100%;max-width:420px;border-radius:18px 18px 0 0;
+  padding:18px 16px calc(18px + var(--selo) + env(safe-area-inset-bottom));text-align:center;
+}
+.mini h3{margin:0 0 4px}
+.mini p{margin:0 0 14px;color:var(--cinza)}
+.opcao-grande{
+  display:block;width:100%;border:1px solid var(--linha);background:#fff;border-radius:14px;padding:14px;
+  margin-bottom:10px;font-weight:600;text-align:left;
+}
+.opcao-grande strong{float:right;color:var(--azul-noite)}
+.link{border:0;background:none;color:var(--cinza);padding:8px;text-decoration:underline}
+
+/* Rodapé VRAG */
+.rodape-vrag{
+  max-width:720px;margin:32px auto 0;padding:18px 16px;text-align:center;color:var(--cinza);font-size:13px;
+  border-top:1px solid var(--linha);
+}
+.rodape-vrag a{color:inherit;text-decoration:none;display:inline-flex;align-items:center;gap:10px}
+.rodape-vrag img{width:34px;height:34px;border-radius:6px}
+.rodape-vrag strong{color:var(--texto);font-weight:600}
+.rodape-vrag .fone{text-decoration:underline}
+
+@media (min-width:760px){
+  .painel{align-items:center}
+  .painel-caixa,.mini{border-radius:18px;max-height:92vh}
+}
+.barra-carrinho[hidden]{display:none}
+.pronto{text-align:center;padding:24px 4px}
+.pronto h3{font-size:22px;margin:0 0 8px;color:var(--azul-noite)}
+.pronto p{color:var(--cinza);margin:0 0 18px}
+a.enviar{display:block;text-decoration:none;text-align:center;margin-bottom:8px}
+.produto .foto{width:76px;height:76px;flex:0 0 76px;object-fit:contain;border-radius:10px;background:#fff}
+[hidden]{display:none!important}
+.dica{margin:-6px 0 10px;font-size:13px;color:var(--cinza);min-height:0}
+.dica:empty{display:none}
+.opcional{font-weight:400;color:var(--cinza)}
+.painel-rodape{
+  border-top:1px solid var(--linha);background:#fff;
+  padding:10px 16px calc(12px + var(--selo) + env(safe-area-inset-bottom));
+  box-shadow:0 -6px 18px rgba(10,26,68,.08);
+}
+.painel-rodape .erro{margin:0 0 6px}
+.painel-rodape .erro:empty{display:none}
+.linha-total{display:flex;justify-content:space-between;align-items:baseline;margin-bottom:8px}
+.linha-total span{color:var(--cinza)}
+.linha-total strong{font-size:20px;color:var(--azul-noite)}
+.caixa-pix{background:var(--azul-claro);border-radius:var(--raio);padding:12px 14px;margin:0 0 14px}
+.caixa-pix p{margin:0}
+.pix-titulo{font-size:13px;color:var(--cinza)}
+.pix-linha{display:flex;align-items:center;gap:10px;margin:4px 0}
+.pix-linha strong{flex:1;font-size:17px;word-break:break-all;color:var(--azul-noite)}
+.copiar{border:0;background:var(--azul);color:#fff;border-radius:10px;padding:9px 14px;font-weight:600;white-space:nowrap}
+.pix-nome{font-size:14px}
+.pix-dica{font-size:13px;color:var(--cinza);margin-top:6px!important}

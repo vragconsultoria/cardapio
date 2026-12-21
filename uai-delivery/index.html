@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Uai Delivery · Cardápio</title>
+<meta name="claude:search" content="Cardápio virtual de um delivery de bebidas, gelo e destilados. O cliente escolhe produtos por categoria, monta o carrinho, preenche entrega e pagamento e envia o pedido pronto pelo WhatsApp. Visual azul escuro e amarelo, pensado para celular.">
+<meta name="description" content="Bebidas, gelo e destilados com entrega. Peça pelo cardápio e finalize no WhatsApp.">
+<meta name="theme-color" content="#0a1a44">
+<link rel="stylesheet" href="../assets/style.css">
+</head>
+<body>
+
+<header class="topo">
+  <img class="logo" src="img/logo-uai.jpg" alt="Uai Delivery: bebidas, gelo e destilados">
+  <p class="slogan">Precisou? Chamou? Chegou!</p>
+</header>
+
+<nav class="categorias" id="categorias" aria-label="Categorias"></nav>
+
+<main id="conteudo">
+  <section class="busca">
+    <input id="busca" type="search" placeholder="Buscar produto" autocomplete="off" aria-label="Buscar produto">
+  </section>
+  <div id="lista"></div>
+</main>
+
+<footer class="rodape-vrag" id="rodape-vrag"></footer>
+
+<button class="barra-carrinho" id="barra-carrinho" hidden>
+  <span class="qtd" id="barra-qtd">0</span>
+  <span>Ver pedido</span>
+  <strong id="barra-total">R$ 0,00</strong>
+</button>
+
+<!-- Pedido -->
+<div class="painel" id="painel" hidden>
+  <div class="painel-fundo" data-fechar></div>
+  <section class="painel-caixa" role="dialog" aria-modal="true" aria-labelledby="painel-titulo">
+    <header class="painel-topo">
+      <button class="voltar" data-fechar aria-label="Fechar">←</button>
+      <h2 id="painel-titulo">Seu pedido</h2>
+    </header>
+
+    <div class="painel-corpo">
+      <ul class="itens" id="itens"></ul>
+
+      <form id="form" novalidate>
+        <h3>Seus dados</h3>
+        <label>WhatsApp
+          <input name="telefone" type="tel" inputmode="tel" placeholder="(31) 9 9999-9999" required>
+        </label>
+        <label>Nome
+          <input name="nome" autocomplete="name" required>
+        </label>
+        <label>CEP
+          <input name="cep" inputmode="numeric" autocomplete="postal-code" placeholder="00000-000" maxlength="9">
+        </label>
+        <p class="dica" id="cep-status"></p>
+        <label>Rua
+          <input name="rua" autocomplete="address-line1" required>
+        </label>
+        <div class="duas">
+          <label>Número
+            <input name="numero" inputmode="numeric" required>
+          </label>
+          <label>Complemento
+            <input name="complemento" placeholder="Apto, bloco">
+          </label>
+        </div>
+        <label>Bairro
+          <input name="bairro" required>
+        </label>
+        <label>Ponto de referência
+          <input name="referencia">
+        </label>
+
+        <h3>Pagamento</h3>
+        <div class="opcoes" id="pagamentos"></div>
+        <label id="campo-troco" hidden>Troco para quanto?
+          <input name="troco" inputmode="decimal" placeholder="Ex.: 100">
+        </label>
+        <div class="caixa-pix" id="campo-pix" hidden>
+          <p class="pix-titulo">Chave Pix</p>
+          <div class="pix-linha">
+            <strong id="pix-chave"></strong>
+            <button type="button" class="copiar" id="pix-copiar">Copiar</button>
+          </div>
+          <p class="pix-nome" id="pix-nome" hidden></p>
+          <p class="pix-dica">Pode pagar agora e mandar o comprovante no WhatsApp junto com o pedido.</p>
+        </div>
+
+        <label>Data de nascimento <span class="opcional">(opcional)</span>
+          <input name="nascimento" inputmode="numeric" placeholder="dd/mm/aaaa" maxlength="10" autocomplete="bday">
+        </label>
+        <p class="dica">Usamos para mandar uma oferta especial no seu aniversário.</p>
+
+        <label>Observação
+          <textarea name="obs" rows="2" placeholder="Ex.: bem gelada, interfone com defeito"></textarea>
+        </label>
+
+        <div class="resumo">
+          <div><span>Produtos</span><span id="r-sub"></span></div>
+          <div><span>Entrega</span><span id="r-taxa"></span></div>
+          <div class="total"><span>Total</span><span id="r-total"></span></div>
+        </div>
+
+        <p class="aviso">No próximo passo o WhatsApp abre com seu pedido escrito. É só tocar em enviar.</p>
+      </form>
+
+      <div class="pronto" id="pronto" hidden>
+        <h3 id="pronto-num">Pedido pronto</h3>
+        <p>Falta só um passo: envie a mensagem no WhatsApp para a loja receber seu pedido.</p>
+        <a class="enviar" id="link-whats" href="#" target="_blank" rel="noopener">Abrir WhatsApp e enviar</a>
+        <button type="button" class="link" data-fechar>Voltar ao cardápio</button>
+      </div>
+    </div>
+    <footer class="painel-rodape" id="painel-rodape">
+      <p class="erro" id="erro" role="alert"></p>
+      <div class="linha-total"><span>Total</span><strong id="rodape-total"></strong></div>
+      <button class="enviar" type="submit" form="form" id="enviar">Enviar pedido pelo WhatsApp</button>
+    </footer>
+  </section>
+</div>
+
+<!-- Escolha de garrafa (retornáveis) -->
+<div class="painel" id="troca" hidden>
+  <div class="painel-fundo" data-fechar-troca></div>
+  <section class="mini" role="dialog" aria-modal="true" aria-labelledby="troca-titulo">
+    <h3 id="troca-titulo"></h3>
+    <p>Você tem garrafa vazia para trocar?</p>
+    <button class="opcao-grande" id="troca-sim"></button>
+    <button class="opcao-grande" id="troca-nao"></button>
+    <button class="link" data-fechar-troca>Cancelar</button>
+  </section>
+</div>
+
+<script src="config.js"></script>
+<script src="produtos.js"></script>
+<script src="../assets/app.js"></script>
+</body>
+</html>
