@@ -320,7 +320,8 @@
 
     // Mostra a tela final na hora; o número do pedido entra na mensagem assim que a planilha responde.
     function linkWhats(numero) {
-      $("#link-whats").href = "https://wa.me/" + C.whatsapp + "?text=" + encodeURIComponent(montarMensagem(numero, d, t));
+      textoWhats = montarMensagem(numero, d, t);
+      $("#link-whats").href = "https://wa.me/" + C.whatsapp + "?text=" + encodeURIComponent(textoWhats);
       $("#pronto-num").textContent = numero ? "Pedido #" + numero : "Pedido pronto";
     }
     linkWhats("");
@@ -335,11 +336,48 @@
     btn.textContent = "Enviar pedido pelo WhatsApp";
 
     if (!C.apiUrl) return;
-    var pedido = { acao: "pedido", cliente: d, itens: itens, subtotal: subtotal(), taxa: t, origem: "cardapio" };
+    var pedido = { acao: "pedido", pid: novoPid(), criado: Date.now(), cliente: d, itens: itens, subtotal: subtotal(), taxa: t, origem: "cardapio" };
+    salvar(P + "pendente", pedido); // fica guardado até a planilha confirmar (internet ruim, troca de app…)
+    gravarPedido(pedido, function (numero) { linkWhats(numero); });
+  }
+
+  /* ---------- Gravação do pedido na planilha (com reenvio) ---------- */
+  var textoWhats = "";
+  function novoPid() {
+    var a = new Uint8Array(12);
+    (window.crypto || window.msCrypto).getRandomValues(a);
+    return Array.prototype.map.call(a, function (b) { return ("0" + b.toString(16)).slice(-2); }).join("");
+  }
+  function gravarPedido(pedido, aoGravar) {
+    if (!C.apiUrl) return;
     fetch(C.apiUrl, { method: "POST", keepalive: true, headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(pedido) })
       .then(function (r) { return r.json(); })
-      .then(function (j) { if (j && j.ok && j.numero) linkWhats(j.numero); })
-      .catch(function () {});
+      .then(function (j) {
+        if (!j) return;
+        var pend = carregar(P + "pendente");
+        if (pend && pend.pid === pedido.pid) localStorage.removeItem(P + "pendente"); // gravado (ou recusado de vez)
+        if (j.ok && j.numero && aoGravar) aoGravar(j.numero);
+      })
+      .catch(function () {}); // sem internet: tenta de novo quando o cliente voltar para a página
+  }
+  /* Se o celular saiu da página antes da resposta, manda de novo (a planilha não duplica: usa o código do pedido). */
+  function reenviarPendente() {
+    var pend = carregar(P + "pendente");
+    if (!pend || !pend.pid) return;
+    if (Date.now() - (pend.criado || 0) > 5 * 3600 * 1000) { localStorage.removeItem(P + "pendente"); return; }
+    gravarPedido(pend, function (numero) { if (!$("#pronto").hidden) $("#pronto-num").textContent = "Pedido #" + numero; });
+  }
+  /* Abre o WhatsApp direto no app (mais rápido no celular); se não abrir, usa o wa.me. */
+  function abrirWhats(e) {
+    var pend = carregar(P + "pendente");
+    if (pend && navigator.sendBeacon) {
+      try { navigator.sendBeacon(C.apiUrl, new Blob([JSON.stringify(pend)], { type: "text/plain;charset=utf-8" })); } catch (err) {}
+    }
+    if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || !textoWhats) return; // computador: segue o link normal
+    e.preventDefault();
+    var web = $("#link-whats").href;
+    location.href = "whatsapp://send?phone=" + C.whatsapp + "&text=" + encodeURIComponent(textoWhats);
+    setTimeout(function () { if (!document.hidden) location.href = web; }, 1500);
   }
 
   /* ---------- Rodapé VRAG ---------- */
@@ -418,6 +456,8 @@
   });
 
   $("#busca").addEventListener("input", desenharLista);
+  $("#link-whats").addEventListener("click", abrirWhats);
+  document.addEventListener("visibilitychange", function () { if (!document.hidden) reenviarPendente(); });
   $("#form").addEventListener("submit", enviar);
   $("#form").telefone.addEventListener("blur", buscarCliente);
   $("#form").bairro.addEventListener("input", desenharPedido);
@@ -440,4 +480,5 @@
   desenharRodape();
   atualizar();
   carregarProdutosDaPlanilha();
+  reenviarPendente();
 })();
