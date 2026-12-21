@@ -27,10 +27,11 @@
 </style>
 </head>
 <body>
+<!-- Endereço com /a/~/: evita o erro "Não foi possível abrir o arquivo" do Google quando o celular tem mais de uma conta Google. -->
 <!-- Abre o painel (Google Apps Script) em tela cheia, sem a faixa do Google, e permite instalar como app no celular. -->
 <div id="carregando">Abrindo o painel…</div>
 <iframe id="painel" title="Painel Uai Delivery" allow="clipboard-write; autoplay"
-  src="https://script.google.com/macros/s/AKfycbwvT3gfJ4PZAWUbQvbCPVZnuJUi8dc_mS-4twBgwYdshkCW6OzQ0LI5TG6sxe2n13to/exec"></iframe>
+  src="https://script.google.com/a/~/macros/s/AKfycbwvT3gfJ4PZAWUbQvbCPVZnuJUi8dc_mS-4twBgwYdshkCW6OzQ0LI5TG6sxe2n13to/exec"></iframe>
 <div id="faixa" hidden><span>🔔 Receber aviso com som a cada pedido novo</span><button id="faixa-ativar">Ativar</button><button id="faixa-fechar" aria-label="Agora não">✕</button></div>
 <script>
   document.getElementById("painel").addEventListener("load", function () { var c = document.getElementById("carregando"); if (c) c.remove(); });
