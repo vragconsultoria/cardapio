@@ -224,12 +224,8 @@
     var tel = soDigitos($("#form").telefone.value);
     if (tel.length < 10) return;
     var local = carregar(P + "cliente");
-    if (local && soDigitos(local.telefone) === tel) { preencherCliente(local); return; }
-    if (!C.apiUrl) return;
-    fetch(C.apiUrl + "?acao=cliente&tel=" + encodeURIComponent(tel))
-      .then(function (r) { return r.json(); })
-      .then(function (j) { if (j && j.ok) preencherCliente(j.cliente); })
-      .catch(function () {});
+    // Só usa o que já está salvo neste celular: a planilha não entrega dados de cliente pelo telefone (segurança).
+    if (local && soDigitos(local.telefone) === tel) preencherCliente(local);
   }
 
   /* ---------- CEP e data de nascimento ---------- */
