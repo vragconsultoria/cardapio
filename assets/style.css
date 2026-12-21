@@ -184,3 +184,4 @@ a.enviar{display:block;text-decoration:none;text-align:center;margin-bottom:8px}
 .copiar{border:0;background:var(--azul);color:#fff;border-radius:10px;padding:9px 14px;font-weight:600;white-space:nowrap}
 .pix-nome{font-size:14px}
 .pix-dica{font-size:13px;color:var(--cinza);margin-top:6px!important}
+.dica.privacidade{margin:8px 0 0;line-height:1.4}
