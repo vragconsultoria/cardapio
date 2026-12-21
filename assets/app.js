@@ -300,30 +300,27 @@
     btn.disabled = true;
     btn.textContent = "Preparando seu pedido…";
 
-    function abrirWhats(numero) {
-      var url = "https://wa.me/" + C.whatsapp + "?text=" + encodeURIComponent(montarMensagem(numero, d, t));
-      var a = $("#link-whats");
-      a.href = url;
+    // Mostra a tela final na hora; o número do pedido entra na mensagem assim que a planilha responde.
+    function linkWhats(numero) {
+      $("#link-whats").href = "https://wa.me/" + C.whatsapp + "?text=" + encodeURIComponent(montarMensagem(numero, d, t));
       $("#pronto-num").textContent = numero ? "Pedido #" + numero : "Pedido pronto";
-      $("#form").hidden = true;
-      $("#itens").hidden = true;
-      $("#pronto").hidden = false;
-      $("#painel-rodape").hidden = true;
-      carrinho = {};
-      salvar(P + "carrinho", carrinho);
-      btn.disabled = false;
-      btn.textContent = "Enviar pedido pelo WhatsApp";
     }
+    linkWhats("");
+    $("#form").hidden = true;
+    $("#itens").hidden = true;
+    $("#pronto").hidden = false;
+    $("#painel-rodape").hidden = true;
+    carrinho = {};
+    salvar(P + "carrinho", carrinho);
+    btn.disabled = false;
+    btn.textContent = "Enviar pedido pelo WhatsApp";
 
-    if (!C.apiUrl) { abrirWhats(""); return; }
-
+    if (!C.apiUrl) return;
     var pedido = { acao: "pedido", cliente: d, itens: itens, subtotal: subtotal(), taxa: t, origem: "cardapio" };
-    var tempo = new Promise(function (res) { setTimeout(function () { res(null); }, 6000); });
-    var grava = fetch(C.apiUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(pedido) })
+    fetch(C.apiUrl, { method: "POST", keepalive: true, headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify(pedido) })
       .then(function (r) { return r.json(); })
-      .then(function (j) { return j && j.ok ? j.numero : null; })
-      .catch(function () { return null; });
-    Promise.race([grava, tempo]).then(function (numero) { abrirWhats(numero || ""); });
+      .then(function (j) { if (j && j.ok && j.numero) linkWhats(j.numero); })
+      .catch(function () {});
   }
 
   /* ---------- Rodapé VRAG ---------- */

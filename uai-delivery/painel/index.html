@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Painel · Uai Delivery</title>
+<meta name="theme-color" content="#0a1a44">
+<meta name="robots" content="noindex">
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icone-192.png">
+<link rel="apple-touch-icon" href="icone-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Uai Painel">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  html,body{margin:0;height:100%;background:#0a1a44;overflow:hidden}
+  iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#0a1a44}
+  #carregando{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:16px system-ui,sans-serif}
+</style>
+</head>
+<body>
+<!-- Abre o painel (Google Apps Script) em tela cheia, sem a faixa do Google, e permite instalar como app no celular. -->
+<div id="carregando">Abrindo o painel…</div>
+<iframe id="painel" title="Painel Uai Delivery" allow="clipboard-write; autoplay"
+  src="https://script.google.com/macros/s/AKfycbwvT3gfJ4PZAWUbQvbCPVZnuJUi8dc_mS-4twBgwYdshkCW6OzQ0LI5TG6sxe2n13to/exec"></iframe>
+<script>
+  document.getElementById("painel").addEventListener("load", function () { document.getElementById("carregando").remove(); });
+</script>
+</body>
+</html>
