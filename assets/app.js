@@ -367,17 +367,12 @@
     if (Date.now() - (pend.criado || 0) > 5 * 3600 * 1000) { localStorage.removeItem(P + "pendente"); return; }
     gravarPedido(pend, function (numero) { if (!$("#pronto").hidden) $("#pronto-num").textContent = "Pedido #" + numero; });
   }
-  /* Abre o WhatsApp direto no app (mais rápido no celular); se não abrir, usa o wa.me. */
-  function abrirWhats(e) {
+  /* Ao tocar no botão do WhatsApp: garante a gravação do pedido (sendBeacon sobrevive à troca de app) e segue o link wa.me normal. */
+  function abrirWhats() {
     var pend = carregar(P + "pendente");
     if (pend && navigator.sendBeacon) {
       try { navigator.sendBeacon(C.apiUrl, new Blob([JSON.stringify(pend)], { type: "text/plain;charset=utf-8" })); } catch (err) {}
     }
-    if (!/Android|iPhone|iPad|iPod/i.test(navigator.userAgent) || !textoWhats) return; // computador: segue o link normal
-    e.preventDefault();
-    var web = $("#link-whats").href;
-    location.href = "whatsapp://send?phone=" + C.whatsapp + "&text=" + encodeURIComponent(textoWhats);
-    setTimeout(function () { if (!document.hidden) location.href = web; }, 1500);
   }
 
   /* ---------- Rodapé VRAG ---------- */
