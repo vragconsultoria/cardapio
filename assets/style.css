@@ -185,3 +185,19 @@ a.enviar{display:block;text-decoration:none;text-align:center;margin-bottom:8px}
 .pix-nome{font-size:14px}
 .pix-dica{font-size:13px;color:var(--cinza);margin-top:6px!important}
 .dica.privacidade{margin:8px 0 0;line-height:1.4}
+
+/* Pagamento online */
+.pagar{text-align:center;padding:16px 4px}
+.pagar h3{font-size:21px;margin:6px 0 8px;color:var(--azul-noite)}
+.pagar p{color:var(--cinza);margin:0 0 14px}
+.pagar .pag-num{font-weight:600;margin:0}
+.pagar .pag-valor{font-size:32px;font-weight:800;color:var(--azul-noite);margin:0}
+.pagar .pag-det{font-size:14px}
+.pagar .pag-qr{display:block;width:230px;max-width:80%;margin:0 auto 14px;image-rendering:pixelated}
+.pagar .enviar{margin-bottom:12px}
+.pagar .pag-espera{font-weight:600;color:var(--azul)}
+.pagar .pag-teste,.aviso-taxa{background:#fff3cd;color:#6b4700;border-radius:12px;padding:10px 12px;font-size:14px}
+.aviso-taxa{margin:0 0 10px}
+.pagar .pag-ok{width:64px;height:64px;line-height:64px;border-radius:50%;background:var(--verde);color:#fff;font-size:34px;margin:8px auto 12px}
+.enviar.claro{background:var(--azul-claro);color:var(--azul)}
+.faixa-pagar{position:sticky;top:0;z-index:6;display:block;width:100%;border:0;background:var(--amarelo);color:var(--azul-noite);font-weight:700;padding:12px 16px}

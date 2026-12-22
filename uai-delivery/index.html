@@ -27,6 +27,8 @@
 
 <footer class="rodape-vrag" id="rodape-vrag"></footer>
 
+<button class="faixa-pagar" id="faixa-pagar" hidden>Você tem um pedido esperando pagamento. Toque para continuar.</button>
+
 <button class="barra-carrinho" id="barra-carrinho" hidden>
   <span class="qtd" id="barra-qtd">0</span>
   <span>Ver pedido</span>
@@ -83,6 +85,10 @@
 
         <h3>Pagamento</h3>
         <div class="opcoes" id="pagamentos"></div>
+        <p class="aviso-taxa" id="aviso-taxa" hidden>Ainda não temos a taxa de entrega para o seu bairro. Envie o pedido: a loja informa a taxa e manda o link de pagamento no seu WhatsApp.</p>
+        <label id="campo-email" hidden>E-mail <span class="opcional">(o Mercado Pago pede para gerar o pagamento)</span>
+          <input name="email" type="email" inputmode="email" autocomplete="email" autocapitalize="none" maxlength="128">
+        </label>
         <label id="campo-troco" hidden>Troco para quanto?
           <input name="troco" inputmode="decimal" placeholder="Ex.: 100">
         </label>
@@ -111,9 +117,11 @@
           <div class="total"><span>Total</span><span id="r-total"></span></div>
         </div>
 
-        <p class="aviso">No próximo passo o WhatsApp abre com seu pedido escrito. É só tocar em enviar.</p>
-        <p class="dica privacidade">🔒 Seus dados (telefone, endereço e nascimento) ficam só com a loja, para entregar o pedido e mandar ofertas de aniversário. Ficam salvos também neste celular para o próximo pedido. Quer apagar? É só pedir pelo WhatsApp da loja.</p>
+        <p class="aviso" id="aviso-envio">No próximo passo o WhatsApp abre com seu pedido escrito. É só tocar em enviar.</p>
+        <p class="dica privacidade">🔒 Seus dados (telefone, endereço e nascimento) ficam só com a loja, para entregar o pedido e mandar ofertas de aniversário. Se você pagar online, o Mercado Pago recebe seu e-mail e o valor do pedido. Ficam salvos também neste celular para o próximo pedido. Quer apagar? É só pedir pelo WhatsApp da loja.</p>
       </form>
+
+      <div class="pagar" id="pagar" hidden aria-live="polite"></div>
 
       <div class="pronto" id="pronto" hidden>
         <h3 id="pronto-num">Pedido pronto</h3>
