@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Conectar conta · VRAG Consultoria</title>
+<meta name="robots" content="noindex">
+<meta name="referrer" content="no-referrer">
+<style>
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;background:#f4f6fb;color:#16203a;display:flex;min-height:100vh;align-items:center;justify-content:center;padding:16px;box-sizing:border-box}
+main{background:#fff;border:1px solid #e3e7f0;border-radius:16px;padding:28px 24px;max-width:380px;text-align:center}
+img{width:64px;height:64px;border-radius:12px}
+h1{font-size:21px;margin:14px 0 8px}
+p{margin:0 0 10px;color:#4c566e;line-height:1.45}
+</style>
+</head>
+<body>
+<!-- Volta da autorização do Mercado Pago, igual para todas as lojas. Repassa o código para o sistema da loja que pediu. -->
+<main aria-live="polite">
+  <img src="../assets/logo-vrag.png" alt="VRAG Consultoria">
+  <h1 id="titulo">Conectando sua conta…</h1>
+  <p id="texto">Não feche esta tela.</p>
+</main>
+<script>
+(function () {
+  "use strict";
+  var q = new URLSearchParams(location.search);
+  // state = <id do sistema>.<loja, vazio se for a única>.<senha de uso único>. O destino é sempre script.google.com.
+  var m = /^([\w-]{20,200})\.([a-z0-9-]{0,60})\.([a-f0-9]{32})$/i.exec(q.get("state") || "");
+  var code = q.get("code") || "";
+  history.replaceState(null, "", location.pathname); // o código não fica no endereço nem no histórico
+  function mostrar(titulo, texto) {
+    document.getElementById("titulo").textContent = titulo;
+    document.getElementById("texto").textContent = texto;
+  }
+  if (!m || !code) {
+    mostrar("Conta não conectada", "A autorização não foi concluída. Volte ao painel da loja e toque em Conectar minha conta.");
+    return;
+  }
+  fetch("https://script.google.com/macros/s/" + m[1] + "/exec", {
+    method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify({ acao: "mp_volta", code: code, loja: m[2], senha: m[3] })
+  }).then(function (r) { return r.json(); }).then(function (j) {
+    if (!j.ok) { mostrar("Conta não conectada", j.erro || "Volte ao painel e tente de novo."); return; }
+    mostrar("Conta conectada ✓", "Os pagamentos online" + (j.loja ? " de " + j.loja : "") + " vão cair em: " + j.conta + "." + (j.teste ? " Modo de teste, nenhum dinheiro de verdade." : "") + " Pode fechar esta tela e voltar ao painel.");
+  }).catch(function () {
+    mostrar("Não consegui confirmar", "A internet falhou no meio do caminho. Volte ao painel e veja se a conta aparece conectada. Se não aparecer, toque em Conectar de novo.");
+  });
+})();
+</script>
+</body>
+</html>
