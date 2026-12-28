@@ -17,6 +17,11 @@
   function esc(s) { return String(s).replace(/[&<>"']/g, function (c) { return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]; }); }
   function soDigitos(s) { return String(s || "").replace(/\D/g, ""); }
 
+  /** Endereço da API. Na central o endereço já traz ?loja=nome. */
+  function api(consulta) { return C.apiUrl + (consulta ? (C.apiUrl.indexOf("?") >= 0 ? "&" : "?") + consulta : ""); }
+  /** Endereço desta página sem a volta do pagamento, mantendo a loja. */
+  function enderecoLimpo() { return location.pathname + (C.central ? "?l=" + C.id : ""); }
+
   /* ---------- Cardápio ---------- */
   function categorias(lista) {
     var cats = [];
@@ -31,18 +36,21 @@
   }
 
   function linhaProduto(p) {
-    var n = qtdProduto(p.id);
-    var preco = p.troca
+    var n = qtdProduto(p.id), vitrine = document.body.classList.contains("vitrine");
+    var precos = (p.vars || []).map(function (v) { return v.preco || p.preco; }), menor = Math.min.apply(null, precos);
+    var preco = precos.length ? (menor < Math.max.apply(null, precos) ? "<small>a partir de</small> " : "") + brl(menor) : p.troca
       ? brl(p.troca) + " <small>com troca · " + brl(p.preco) + " com garrafa</small>"
       : brl(p.preco);
     return '<article class="produto" data-id="' + esc(p.id) + '">' +
-      (p.foto ? '<img class="foto" src="' + esc(p.foto) + '" alt="" loading="lazy" onerror="this.remove()">' : "") +
+      (p.foto ? '<img class="foto" src="' + esc(p.foto) + '" alt="" loading="lazy" onerror="this.remove()">' : vitrine ? '<div class="sem-foto"></div>' : "") +
       '<div class="info"><h3>' + esc(p.nome) + "</h3>" +
       (p.desc ? '<p class="desc">' + esc(p.desc) + "</p>" : "") +
       '<div class="preco">' + preco + "</div></div>" +
       '<div class="ctrl">' +
-      (n ? '<button class="menos" data-acao="menos" aria-label="Tirar um">−</button><span class="n">' + n + "</span>" : "") +
-      '<button class="mais" data-acao="mais" aria-label="Adicionar ' + esc(p.nome) + '">+</button>' +
+      (p.fim && !n ? '<span class="fim">Esgotado</span>' :
+        p.vars ? '<button class="escolher" data-acao="mais">' + (n ? n + " no pedido · escolher" : "Escolher") + "</button>" :
+        (n ? '<button class="menos" data-acao="menos" aria-label="Tirar um">−</button><span class="n">' + n + "</span>" : "") +
+        '<button class="mais" data-acao="mais" aria-label="Adicionar ' + esc(p.nome) + '">+</button>') +
       "</div></article>";
   }
 
@@ -69,10 +77,58 @@
   }
 
   /* ---------- Carrinho ---------- */
+  function varianteDe(p, id) { return (p.vars || []).filter(function (v) { return v.id === id; })[0]; }
+  /** Nome e preço do item no pedido, com a escolha feita (garrafa, tamanho, cor). */
+  function dadosItem(p, variante) {
+    var v = varianteDe(p, variante);
+    if (v) return { nome: p.nome + " (" + [v.a, v.b].filter(Boolean).join(" · ") + ")", preco: v.preco || p.preco };
+    return { nome: p.nome + (variante === "troca" ? " (troca de garrafa)" : variante === "garrafa" ? " (com garrafa)" : ""), preco: variante === "troca" ? p.troca : p.preco };
+  }
+
+  /* ---------- Escolha de tamanho, cor… ---------- */
+  function abrirEscolha(p) {
+    var sel = ["", ""], cx = document.createElement("div");
+    cx.className = "painel";
+    // Já deixa marcado o que só tem uma possibilidade.
+    ["a", "b"].forEach(function (c, i) { var u = valores(c); if (u.length === 1) sel[i] = u[0]; });
+    function valores(c) { var r = []; p.vars.forEach(function (v) { if (v[c] && r.indexOf(v[c]) < 0) r.push(v[c]); }); return r; }
+    function existe(i, valor) { // dá para comprar este valor com o que já foi escolhido na outra opção?
+      return p.vars.some(function (v) { var x = [v.a, v.b], o = 1 - i; return !v.fim && x[i] === valor && (!sel[o] || x[o] === sel[o]); });
+    }
+    function desenhar() {
+      var usa = [valores("a"), valores("b")], achado = p.vars.filter(function (v) { return v.a === sel[0] && v.b === sel[1]; })[0];
+      var precos = p.vars.map(function (v) { return v.preco || p.preco; }), menor = Math.min.apply(null, precos);
+      var falta = usa.map(function (u, i) { return u.length && !sel[i] ? p.op[i] : ""; }).filter(Boolean);
+      cx.innerHTML = '<div class="painel-fundo" data-fim></div><section class="mini escolha" role="dialog" aria-modal="true" aria-label="' + esc(p.nome) + '">' +
+        (p.foto ? '<img class="foto-grande" alt="" src="' + esc(p.foto.replace(/=w600$/, "=w1000")) + '">' : "") +
+        "<h3>" + esc(p.nome) + "</h3>" + (p.desc ? "<p>" + esc(p.desc) + "</p>" : "") +
+        '<p class="preco-grande">' + (achado ? brl(achado.preco || p.preco) : (menor < Math.max.apply(null, precos) ? "a partir de " : "") + brl(menor)) + "</p>" +
+        usa.map(function (u, i) {
+          return u.length ? "<h4>" + esc(p.op[i]) + '</h4><div class="opcoes">' + u.map(function (x) {
+            return '<button type="button" data-i="' + i + '" data-valor="' + esc(x) + '" aria-pressed="' + (sel[i] === x) + '"' + (sel[i] === x ? ' class="sel"' : "") + (existe(i, x) ? "" : " disabled") + ">" + esc(x) + "</button>";
+          }).join("") + "</div>" : "";
+        }).join("") +
+        '<button type="button" class="enviar" data-por' + (achado && !achado.fim ? "" : " disabled") + ">" + (falta.length ? "Escolha: " + esc(falta.join(" e ").toLowerCase()) : achado && !achado.fim ? "Adicionar ao pedido" : "Esgotado nessa combinação") + "</button>" +
+        '<button type="button" class="link" data-fim>Voltar</button></section>';
+    }
+    function fechar() { cx.remove(); }
+    cx.addEventListener("click", function (e) {
+      e.stopPropagation(); // não passa pelos cliques do resto da página
+      if (e.target.closest("[data-fim]")) { fechar(); return; }
+      var o = e.target.closest("[data-valor]");
+      if (o) { var i = +o.getAttribute("data-i"), x = o.getAttribute("data-valor"), topo = cx.querySelector(".escolha").scrollTop; sel[i] = sel[i] === x ? "" : x; desenhar(); cx.querySelector(".escolha").scrollTop = topo; return; }
+      if (e.target.closest("[data-por]")) {
+        var v = p.vars.filter(function (y) { return y.a === sel[0] && y.b === sel[1]; })[0];
+        if (v) { adicionar(p, v.id); fechar(); }
+      }
+    });
+    desenhar();
+    document.body.appendChild(cx);
+  }
+
   function adicionar(p, variante) {
     var chave = p.id + (variante ? "|" + variante : "");
-    var preco = variante === "troca" ? p.troca : p.preco;
-    var nome = p.nome + (variante === "troca" ? " (troca de garrafa)" : variante === "garrafa" ? " (com garrafa)" : "");
+    var item = dadosItem(p, variante), nome = item.nome, preco = item.preco;
     if (!carrinho[chave]) carrinho[chave] = { id: p.id, variante: variante || "", nome: nome, preco: preco, qtd: 0 };
     carrinho[chave].qtd++;
     atualizar();
@@ -346,6 +402,26 @@
     if (ONLINE[pagamento]) { enviarOnline(d, itens, btn); return; }
     btn.disabled = true;
     btn.textContent = "Preparando seu pedido…";
+    // Loja que não vende esgotado: a planilha confirma o estoque antes de o cliente ir para o WhatsApp.
+    if (C.bloqueia && C.apiUrl) {
+      var tent = tentativaDe([d, itens]);
+      fetch(C.apiUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
+        body: JSON.stringify({ acao: "pedido", pid: tent.pid, cliente: d, itens: itens, taxa: t, origem: "cardapio" }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) {
+          if (!j || !j.ok) {
+            btn.disabled = false; btn.textContent = textoEnviar();
+            $("#erro").textContent = j && j.mostrar ? j.erro : "Não consegui registrar o pedido. Tente de novo.";
+            if (j && j.estoque) carregarProdutosDaPlanilha(true);
+            return;
+          }
+          localStorage.removeItem(P + "tentativa");
+          mostrarPronto(j.numero);
+        })
+        .catch(function () { btn.disabled = false; btn.textContent = textoEnviar(); $("#erro").textContent = "Sem resposta da loja. Confira sua internet e tente de novo."; });
+      return;
+    }
+    var pedido = { acao: "pedido", pid: novoPid(), criado: Date.now(), cliente: d, itens: itens, subtotal: subtotal(), taxa: t, origem: "cardapio" };
 
     // Mostra a tela final na hora; o número do pedido entra na mensagem assim que a planilha responde.
     function linkWhats(numero) {
@@ -353,29 +429,35 @@
       $("#link-whats").href = "https://wa.me/" + C.whatsapp + "?text=" + encodeURIComponent(textoWhats);
       $("#pronto-num").textContent = numero ? "Pedido #" + numero : "Pedido pronto";
     }
-    linkWhats("");
-    $("#form").hidden = true;
-    $("#itens").hidden = true;
-    $("#pronto").hidden = false;
-    $("#painel-rodape").hidden = true;
-    carrinho = {};
-    salvar(P + "carrinho", carrinho);
-    sugVista = false;
-    btn.disabled = false;
-    btn.textContent = "Enviar pedido pelo WhatsApp";
+    function mostrarPronto(numero) {
+      linkWhats(numero);
+      $("#form").hidden = true;
+      $("#itens").hidden = true;
+      $("#pronto").hidden = false;
+      $("#painel-rodape").hidden = true;
+      carrinho = {};
+      salvar(P + "carrinho", carrinho);
+      sugVista = false;
+      btn.disabled = false;
+      btn.textContent = "Enviar pedido pelo WhatsApp";
+    }
+    mostrarPronto("");
 
     if (!C.apiUrl) return;
-    var pedido = { acao: "pedido", pid: novoPid(), criado: Date.now(), cliente: d, itens: itens, subtotal: subtotal(), taxa: t, origem: "cardapio" };
     salvar(P + "pendente", pedido); // fica guardado até a planilha confirmar (internet ruim, troca de app…)
     gravarPedido(pedido, function (numero) { linkWhats(numero); });
   }
 
   /* ---------- Pagamento online ---------- */
+  function tentativaDe(pedido) {
+    var assinatura = JSON.stringify(pedido), tent = carregar(P + "tentativa");
+    if (!tent || tent.assinatura !== assinatura) { tent = { pid: novoPid(), assinatura: assinatura }; salvar(P + "tentativa", tent); }
+    return tent;
+  }
   var pagPid = "", pagTimer = 0, pagInicio = 0, pagFinal = false, pagTela = "";
   function enviarOnline(d, itens, btn) {
     // O código do pedido é o mesmo enquanto o carrinho não muda: se a internet cair e o cliente tentar de novo, não duplica.
-    var assinatura = JSON.stringify([d, itens]), tent = carregar(P + "tentativa");
-    if (!tent || tent.assinatura !== assinatura) { tent = { pid: novoPid(), assinatura: assinatura }; salvar(P + "tentativa", tent); }
+    var tent = tentativaDe([d, itens]);
     btn.disabled = true;
     btn.textContent = "Preparando o pagamento…";
     var falha = function (msg) { $("#erro").textContent = msg; btn.disabled = false; btn.textContent = textoEnviar(); };
@@ -383,7 +465,7 @@
       body: JSON.stringify({ acao: "pedido", pid: tent.pid, online: ONLINE[pagamento], cliente: d, itens: itens, origem: "cardapio" }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
-        if (!j || !j.ok) { falha(j && j.mostrar ? j.erro : "Não consegui registrar o pedido. Tente de novo."); return; }
+        if (!j || !j.ok) { falha(j && j.mostrar ? j.erro : "Não consegui registrar o pedido. Tente de novo."); if (j && j.estoque) carregarProdutosDaPlanilha(true); return; }
         localStorage.removeItem(P + "tentativa");
         carrinho = {};
         sugVista = false;
@@ -413,14 +495,14 @@
     $("#pagar").hidden = true;
     $("#painel-titulo").textContent = "Seu pedido";
     $("#form").hidden = false; $("#itens").hidden = false; $("#painel-rodape").hidden = false;
-    if (/[?&]pagar=/.test(location.search)) history.replaceState(null, "", location.pathname);
+    if (/[?&]pagar=/.test(location.search)) history.replaceState(null, "", enderecoLimpo());
     desenharPendente();
   }
   function consultarPagamento() {
     clearTimeout(pagTimer);
     var pid = pagPid;
     if (!pid) return;
-    fetch(C.apiUrl + "?acao=pagamento&pid=" + encodeURIComponent(pid))
+    fetch(api("acao=pagamento&pid=") + encodeURIComponent(pid))
       .then(function (r) { return r.json(); })
       .then(function (j) { if (pid === pagPid) mostrarPagamento(j); })
       .catch(function () {})
@@ -478,7 +560,7 @@
     }
     if (tela === pagTela || (tela === "espera" && !h)) return; // não redesenha à toa (o cliente pode estar copiando o código)
     pagTela = tela;
-    $("#pagar").innerHTML = h + '<button type="button" class="link" data-fechar>Voltar ao cardápio</button>';
+    $("#pagar").innerHTML = h + '<button type="button" class="link" data-fechar>Voltar ao ' + (C.catalogo || "cardápio") + "</button>";
   }
   function botaoLoja(msg, texto) {
     return '<a class="enviar claro" target="_blank" rel="noopener" href="https://wa.me/' + C.whatsapp + "?text=" + encodeURIComponent(msg) + '">' + (texto || "Falar com a loja") + "</a>";
@@ -529,7 +611,7 @@
   /* ---------- Rodapé VRAG ---------- */
   function desenharRodape() {
     var v = C.vrag;
-    var msg = encodeURIComponent("Olá! Vi o cardápio do " + C.nomeLoja + " e quero saber mais sobre a VRAG.");
+    var msg = encodeURIComponent("Olá! Vi " + (C.central ? "a página de " : "o cardápio do ") + C.nomeLoja + " e quero saber mais sobre a VRAG.");
     $("#rodape-vrag").innerHTML =
       '<a href="https://wa.me/' + v.whatsapp + "?text=" + msg + '" target="_blank" rel="noopener">' +
       '<img src="../assets/logo-vrag.png" alt="VRAG Consultoria" loading="lazy">' +
@@ -537,25 +619,52 @@
   }
 
   /* ---------- Produtos da planilha ---------- */
-  /* Preço ou produto pode ter mudado no painel: o carrinho guardado segue a lista atual. */
+  /* Preço ou produto pode ter mudado no painel (ou esgotado): o carrinho guardado segue a lista atual. */
   function acertarCarrinho() {
     var porId = {};
     produtos.forEach(function (p) { porId[p.id] = p; });
     Object.keys(carrinho).forEach(function (k) {
       var it = carrinho[k], p = porId[it.id];
-      if (!p || (it.variante === "troca" && !p.troca)) { delete carrinho[k]; return; }
-      it.preco = it.variante === "troca" ? p.troca : p.preco;
-      it.nome = p.nome + (it.variante === "troca" ? " (troca de garrafa)" : it.variante === "garrafa" ? " (com garrafa)" : "");
+      var v = p && varianteDe(p, it.variante);
+      if (!p || p.fim || (it.variante === "troca" && !p.troca) || (p.vars ? !v || v.fim : /~/.test(it.variante))) { delete carrinho[k]; return; }
+      var novo = dadosItem(p, it.variante);
+      it.preco = novo.preco; it.nome = novo.nome;
     });
     salvar(P + "carrinho", carrinho);
   }
 
-  function carregarProdutosDaPlanilha() {
+  /* ---------- Lojas da central: nome, logo, cores e palavras vêm da planilha da loja ---------- */
+  function vestirLoja(cfg) {
+    C.nomeLoja = cfg.nome_loja || C.nomeLoja; C.whatsapp = cfg.whatsapp || C.whatsapp;
+    var t = cfg.textos || {}, r = document.documentElement.style;
+    document.title = C.nomeLoja + " · " + (t.catalogo || "Catálogo");
+    Object.keys(cfg.tema || {}).forEach(function (k) { r.setProperty(k, cfg.tema[k]); });
+    if (cfg.tema) document.querySelector("meta[name=theme-color]").content = cfg.tema["--azul-noite"];
+    $("#logo").hidden = !cfg.logo_url; $("#nome-loja").hidden = !!cfg.logo_url;
+    if (cfg.logo_url && $("#logo").getAttribute("src") !== cfg.logo_url) $("#logo").src = cfg.logo_url;
+    $("#logo").alt = C.nomeLoja; $("#nome-loja").textContent = C.nomeLoja;
+    $("#slogan").textContent = cfg.slogan || ""; $("#slogan").hidden = !cfg.slogan;
+    document.body.classList.toggle("vitrine", !!t.vitrine);
+    if (t.obs) $("#form").obs.placeholder = t.obs;
+    C.catalogo = (t.catalogo || "catálogo").toLowerCase();
+    C.vrag.frase = "Quer um " + C.catalogo + " assim no seu negócio?";
+    Array.prototype.forEach.call(document.querySelectorAll("[data-voltar]"), function (b) { b.textContent = "Voltar ao " + C.catalogo; });
+    desenharRodape();
+  }
+  function lojaFora() {
+    try { localStorage.removeItem(P + "loja"); localStorage.removeItem(P + "produtos"); } catch (e) {}
+    document.body.innerHTML = '<div class="aviso-loja"><h1>Esta loja não está no ar</h1><p>Confira o endereço com a loja.</p></div>';
+  }
+
+  function carregarProdutosDaPlanilha(manterCarrinho) {
     if (!C.apiUrl) return;
-    fetch(C.apiUrl + "?acao=produtos")
+    fetch(api("acao=produtos"))
       .then(function (r) { return r.json(); })
       .then(function (j) {
+        if (C.central && j && j.erro === "loja") { lojaFora(); return; }
+        if (C.central && j && j.config) { salvar(P + "loja", j.config); vestirLoja(j.config); }
         if (j && j.config) {
+          C.bloqueia = !!j.config.bloqueia;
           if (j.config.chave_pix) C.chavePix = String(j.config.chave_pix);
           if (j.config.pix_nome) C.pixNome = String(j.config.pix_nome);
           C.sugTitulo = j.config.sugestao_titulo || "";
@@ -571,17 +680,18 @@
         if (j && j.ok && j.produtos && j.produtos.length) {
           produtos = j.produtos;
           salvar(P + "produtos", produtos);
-          acertarCarrinho();
+          if (manterCarrinho !== true) acertarCarrinho(); // com o pedido na tela, o cliente tira o item que esgotou
           desenharCategorias();
           atualizar();
         }
       })
-      .catch(function () {});
+      .catch(function () { if (C.central && !produtos.length) $("#lista").innerHTML = '<p class="vazio">Não consegui carregar os produtos. Confira sua internet e abra de novo.</p>'; });
   }
 
   /* ---------- Eventos ---------- */
   document.addEventListener("click", function (e) {
     var b = e.target.closest("button, [data-fechar], [data-fechar-troca]");
+    if (!b && e.target.closest(".vitrine .produto .foto")) b = e.target.closest(".produto").querySelector("[data-acao=mais]"); // na vitrine, tocar na foto também escolhe
     if (!b) return;
     if (b.hasAttribute("data-fechar")) { fecharPainel(); return; }
     if (b.hasAttribute("data-fechar-troca")) { $("#troca").hidden = true; return; }
@@ -598,6 +708,8 @@
     var p = produtos.filter(function (x) { return x.id === art.getAttribute("data-id"); })[0];
     if (!p) return;
     if (b.getAttribute("data-acao") === "menos") { tirarUm(p.id); return; }
+    if (p.fim) return;
+    if (p.vars) { abrirEscolha(p); return; }
     if (p.troca) {
       $("#troca-titulo").textContent = p.nome;
       $("#troca-sim").innerHTML = "Sim, tenho garrafa para trocar <strong>" + brl(p.troca) + "</strong>";
@@ -628,12 +740,14 @@
   }, { passive: true });
 
   // Início
+  if (C.central) { var guardada = carregar(P + "loja"); if (guardada) vestirLoja(guardada); }
   var cli = carregar(P + "cliente");
   if (cli) { preencherCliente(cli); $("#form").telefone.value = cli.telefone || ""; }
   desenharCategorias();
   desenharPagamentos();
   desenharRodape();
   atualizar();
+  if (C.central && !produtos.length) $("#lista").innerHTML = '<p class="vazio">Carregando…</p>';
   carregarProdutosDaPlanilha();
   reenviarPendente();
   desenharPendente();

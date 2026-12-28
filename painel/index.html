@@ -1,0 +1,131 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Painel da loja</title>
+<meta name="theme-color" content="#1f2a44">
+<meta name="robots" content="noindex">
+<link rel="icon" id="icone" href="../assets/logo-vrag.png">
+<link rel="apple-touch-icon" id="icone-apple" href="../assets/logo-vrag.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Painel" id="nome-app">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  html,body{margin:0;height:100%;background:#1f2a44;overflow:hidden}
+  iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#1f2a44}
+  #carregando{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;color:#fff;font:16px system-ui,sans-serif}
+  #faixa{position:fixed;left:8px;right:8px;top:calc(8px + env(safe-area-inset-top));z-index:5;display:flex;align-items:center;gap:8px;
+    background:#ffc400;color:#1f2a44;border-radius:14px;padding:8px 8px 8px 14px;font:600 15px system-ui,sans-serif;box-shadow:0 4px 16px rgba(0,0,0,.3)}
+  #faixa[hidden]{display:none}
+  #faixa span{flex:1}
+  #faixa button{border:0;border-radius:10px;font:700 15px system-ui,sans-serif;padding:10px 14px;cursor:pointer}
+  #faixa-ativar{background:#1f2a44;color:#fff}
+  #faixa-fechar{background:transparent;color:#1f2a44;padding:10px 8px!important}
+</style>
+</head>
+<body>
+<!-- Endereço com /a/~/: evita o erro "Não foi possível abrir o arquivo" do Google quando o celular tem mais de uma conta Google. -->
+<!-- Abre o painel (Google Apps Script) em tela cheia, sem a faixa do Google, e permite instalar como app no celular. -->
+<div id="carregando">Abrindo o painel…</div>
+<iframe id="painel" title="Painel da loja" allow="clipboard-write; autoplay"></iframe>
+<div id="faixa" hidden><span>🔔 Receber aviso com som a cada pedido novo</span><button id="faixa-ativar">Ativar</button><button id="faixa-fechar" aria-label="Agora não">✕</button></div>
+<script src="../assets/central.js"></script>
+<script>
+  // Um painel para todas as lojas da central: ?l=nome-da-loja. Sem loja no endereço, abre a entrada da VRAG.
+  var LOJA = (/[?&]l=([a-z0-9-]{2,30})(?:&|$)/.exec(location.search) || [])[1] || "";
+  var AQUI = location.origin + location.pathname + (LOJA ? "?l=" + LOJA : "");
+  if (window.VRAG_CENTRAL) {
+    document.getElementById("painel").src = window.VRAG_CENTRAL.replace("script.google.com/macros/", "script.google.com/a/~/macros/") + (LOJA ? "?loja=" + LOJA : "");
+    prepararApp("VRAG Lojas", "", "");
+    if (LOJA) fetch(window.VRAG_CENTRAL + "?acao=produtos&loja=" + LOJA).then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok) prepararApp(j.config.nome_loja || "Loja", j.config.icone_url || "", j.config.tema && j.config.tema["--azul-noite"]);
+    }).catch(function () {});
+  } else document.getElementById("carregando").textContent = "O sistema ainda não está ligado.";
+  /* Nome, ícone e cor do app na tela inicial do celular: cada loja tem os seus, sem arquivo próprio. */
+  function prepararApp(nome, icone, cor) {
+    icone = icone || new URL("../assets/logo-vrag.png", location.href).href; cor = cor || "#1f2a44";
+    document.title = "Painel · " + nome;
+    document.getElementById("nome-app").content = nome;
+    document.getElementById("icone").href = document.getElementById("icone-apple").href = icone;
+    document.querySelector("meta[name=theme-color]").content = cor;
+    document.body.style.background = document.documentElement.style.background = cor;
+    var m = { name: "Painel " + nome, short_name: nome.slice(0, 20), id: AQUI, start_url: AQUI, scope: AQUI.split("?")[0], display: "standalone", background_color: cor, theme_color: cor,
+      icons: [{ src: icone, sizes: "192x192", type: "image/png", purpose: "any" }, { src: icone, sizes: "512x512", type: "image/png", purpose: "any" }] };
+    var l = document.querySelector("link[rel=manifest]") || document.head.appendChild(document.createElement("link"));
+    l.rel = "manifest"; l.href = URL.createObjectURL(new Blob([JSON.stringify(m)], { type: "application/manifest+json" }));
+  }
+  document.getElementById("painel").addEventListener("load", function () { var c = document.getElementById("carregando"); if (c) c.remove(); });
+
+  /* Aviso de pedido no celular: este app pede a permissão e cria a inscrição; o painel (com login) guarda na planilha. */
+  (function () {
+    var ORIGEM_PAINEL = /^https:\/\/[a-z0-9-]+-script\.googleusercontent\.com$/;
+    var painel = null, origem = "", chave = "", reg = null, faixaFechada = false;
+    var faixa = document.getElementById("faixa");
+
+    function falar(m) { if (painel) painel.postMessage(m, origem); }
+    function estado(e, detalhe) {
+      falar({ tipo: "uai-estado", estado: e, detalhe: detalhe || "" });
+      faixa.hidden = !(e === "desligado" && !faixaFechada);
+    }
+    function suporte() { return "serviceWorker" in navigator && "PushManager" in window && "Notification" in window; }
+    function bytesDaChave(b64) {
+      var s = atob(b64.replace(/-/g, "+").replace(/_/g, "/") + "===".slice((b64.length + 3) % 4));
+      var out = new Uint8Array(s.length);
+      for (var i = 0; i < s.length; i++) out[i] = s.charCodeAt(i);
+      return out;
+    }
+    function mesmaChave(sub) {
+      var k = sub.options && sub.options.applicationServerKey;
+      if (!k) return true;
+      var a = new Uint8Array(k), b = bytesDaChave(chave);
+      if (a.length !== b.length) return false;
+      for (var i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
+      return true;
+    }
+    function registrar() {
+      return reg ? Promise.resolve(reg) : navigator.serviceWorker.register("sw.js?l=" + LOJA).then(function () {
+        return navigator.serviceWorker.ready;
+      }).then(function (r) { reg = r; return r; });
+    }
+    function enviarInscricao(sub) {
+      falar({ tipo: "uai-inscricao", inscricao: sub.toJSON(), aparelho: navigator.userAgent.slice(0, 120) });
+    }
+    function verificar() {
+      if (!suporte()) { estado("sem-suporte"); return; }
+      if (Notification.permission === "denied") { estado("bloqueado"); return; }
+      registrar().then(function (r) { return r.pushManager.getSubscription(); }).then(function (sub) {
+        if (sub && !mesmaChave(sub)) return sub.unsubscribe().then(function () { estado("desligado"); });
+        if (sub && Notification.permission === "granted") { faixa.hidden = true; enviarInscricao(sub); return; }
+        estado("desligado");
+      }).catch(function (err) { estado("erro", String(err && err.message || err)); });
+    }
+    function ativar() {
+      if (!suporte()) { estado("sem-suporte"); return; }
+      var pedido;
+      try { pedido = Notification.requestPermission(); } catch (e) { pedido = null; }
+      Promise.resolve(pedido).then(function (p) {
+        p = p || Notification.permission;
+        if (p === "denied") { estado("bloqueado"); return; }
+        if (p !== "granted") { faixaFechada = false; estado("desligado"); return; }
+        return registrar().then(function (r) {
+          return r.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: bytesDaChave(chave) });
+        }).then(enviarInscricao);
+      }).catch(function (err) { estado("erro", String(err && err.message || err)); });
+    }
+
+    window.addEventListener("message", function (e) {
+      if (!ORIGEM_PAINEL.test(e.origin) || !e.data || typeof e.data !== "object") return;
+      painel = e.source; origem = e.origin;
+      var m = e.data;
+      if (m.tipo === "uai-painel" && m.chave) { chave = String(m.chave); verificar(); }
+      else if (m.tipo === "uai-ativar" && chave) ativar();
+      else if (m.tipo === "uai-inscricao-ok") faixa.hidden = true;
+    });
+    document.getElementById("faixa-ativar").addEventListener("click", ativar);
+    document.getElementById("faixa-fechar").addEventListener("click", function () { faixaFechada = true; faixa.hidden = true; });
+  })();
+</script>
+</body>
+</html>

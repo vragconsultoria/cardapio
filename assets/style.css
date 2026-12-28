@@ -12,6 +12,9 @@
   --raio:14px;
   /* Espaço extra embaixo (era para o selo do Netlify; no GitHub Pages não há selo). */
   --selo:0px;
+  /* Mudam conforme as cores de cada loja da central. */
+  --topo-luz:#1b4cb8;
+  --sobre-destaque:var(--azul-noite);
 }
 *{box-sizing:border-box}
 html{scroll-behavior:smooth}
@@ -26,7 +29,7 @@ input,textarea{font:inherit}
 
 /* Topo */
 .topo{
-  background:radial-gradient(120% 90% at 50% 0%,#1b4cb8 0%,var(--azul-noite) 70%);
+  background:radial-gradient(120% 90% at 50% 0%,var(--topo-luz) 0%,var(--azul-noite) 70%);
   text-align:center;padding:14px 16px 18px;
 }
 .logo{width:min(340px,86vw);height:auto;display:block;margin:0 auto;border-radius:12px}
@@ -65,7 +68,7 @@ main{max-width:720px;margin:0 auto;padding:0 12px}
 .ctrl button{
   width:40px;height:40px;border-radius:12px;border:0;font-size:22px;font-weight:700;line-height:1;
 }
-.ctrl .mais{background:var(--amarelo);color:var(--azul-noite)}
+.ctrl .mais{background:var(--amarelo);color:var(--sobre-destaque)}
 .ctrl .menos{background:var(--azul-claro);color:var(--azul)}
 .ctrl .n{min-width:22px;text-align:center;font-weight:700}
 .vazio{color:var(--cinza);text-align:center;padding:30px 0}
@@ -79,7 +82,7 @@ main{max-width:720px;margin:0 auto;padding:0 12px}
 }
 .barra-carrinho span:nth-child(2){flex:1;text-align:left;font-weight:600}
 .barra-carrinho .qtd{
-  background:var(--amarelo);color:var(--azul-noite);border-radius:999px;min-width:28px;height:28px;
+  background:var(--amarelo);color:var(--sobre-destaque);border-radius:999px;min-width:28px;height:28px;
   display:inline-flex;align-items:center;justify-content:center;font-weight:800;font-size:15px;padding:0 6px;
 }
 
@@ -200,4 +203,30 @@ a.enviar{display:block;text-decoration:none;text-align:center;margin-bottom:8px}
 .aviso-taxa{margin:0 0 10px}
 .pagar .pag-ok{width:64px;height:64px;line-height:64px;border-radius:50%;background:var(--verde);color:#fff;font-size:34px;margin:8px auto 12px}
 .enviar.claro{background:var(--azul-claro);color:var(--azul)}
-.faixa-pagar{position:sticky;top:0;z-index:6;display:block;width:100%;border:0;background:var(--amarelo);color:var(--azul-noite);font-weight:700;padding:12px 16px}
+.faixa-pagar{position:sticky;top:0;z-index:6;display:block;width:100%;border:0;background:var(--amarelo);color:var(--sobre-destaque);font-weight:700;padding:12px 16px}
+
+/* Tamanho, cor e outras opções */
+.escolha{text-align:left;max-height:94vh;overflow-y:auto}
+.escolha .foto-grande{display:block;width:100%;max-height:46vh;object-fit:contain;border-radius:12px;margin-bottom:12px;background:var(--fundo)}
+.escolha h3{font-size:20px;color:var(--azul-noite)}
+.escolha .preco-grande{font-size:22px;font-weight:800;color:var(--azul-noite);margin:0 0 12px}
+.escolha h4{margin:0 0 8px;font-size:15px;color:var(--texto)}
+.escolha .opcoes button:disabled{color:var(--cinza);text-decoration:line-through;background:var(--fundo);cursor:default}
+.escolha .link{display:block;margin:6px auto 0}
+.fim{color:var(--cinza);font-weight:600;font-size:14px}
+.produto .escolher,.produto .ctrl .escolher{width:auto;height:40px;padding:0 14px;font-size:15px;background:var(--amarelo);color:var(--sobre-destaque)}
+
+/* Vitrine (moda e outros produtos): foto grande, duas colunas */
+.vitrine .secao,.vitrine #sug-lista{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.vitrine .secao h2{grid-column:1/-1;margin-bottom:0}
+.vitrine .produto{flex-direction:column;align-items:stretch;padding:0 0 12px;margin:0;gap:8px;overflow:hidden}
+.vitrine .produto .foto,.vitrine .produto .sem-foto{width:100%;height:auto;flex:0 0 auto;aspect-ratio:4/5;object-fit:cover;border-radius:0;background:var(--azul-claro);cursor:pointer}
+.vitrine .produto .info,.vitrine .produto .ctrl{padding:0 12px}
+.vitrine .produto .ctrl{justify-content:flex-end}
+.vitrine .produto .escolher{width:100%}
+@media (min-width:640px){.vitrine .secao,.vitrine #sug-lista{grid-template-columns:repeat(3,minmax(0,1fr))}}
+
+/* Lojas da central: logo de qualquer formato sobre fundo claro */
+.logo-loja{width:auto;max-width:min(320px,80vw);max-height:150px;background:#fff;padding:10px 14px}
+.nome-loja{color:#fff;font-size:24px;margin:10px 0}
+.aviso-loja{max-width:420px;margin:60px auto;padding:0 20px;text-align:center;color:var(--cinza)}
