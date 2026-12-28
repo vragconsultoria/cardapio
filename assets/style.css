@@ -116,6 +116,8 @@ form input:focus,form textarea:focus{outline:2px solid var(--azul);border-color:
 .opcoes button{
   border:1px solid var(--linha);background:#fff;border-radius:12px;padding:10px 14px;font-weight:600;color:var(--texto);
 }
+.opcoes button small{display:block;font-weight:400;font-size:12px;color:var(--cinza)}
+.caixa-retirada{white-space:pre-line;background:var(--azul-claro);border-radius:12px;padding:12px 14px;margin:0 0 12px;font-size:15px}
 .opcoes button.sel{border-color:var(--azul);background:var(--azul-claro);color:var(--azul)}
 .resumo{background:var(--fundo);border-radius:12px;padding:12px 14px;margin:14px 0}
 .resumo div{display:flex;justify-content:space-between;padding:3px 0}

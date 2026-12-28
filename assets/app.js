@@ -153,7 +153,74 @@
     return Object.keys(carrinho).reduce(function (s, k) { return s + carrinho[k].qtd; }, 0);
   }
 
+  /* ---------- Como receber: entrega da loja, retirada ou Correios ---------- */
+  var entrega = "local", cidade = "", fretes = null, freteSel = "", freteChave = "", freteTimer = 0;
+  var NOMES_ENTREGA = { local: "🛵 Entrega", retirada: "🏬 Retirar na loja", correios: "📦 Correios" };
+  var camposEndereco = [];
+  function entregasAtivas() {
+    var e = C.entregas || { local: true };
+    return ["local", "retirada", "correios"].filter(function (k) { return e[k]; });
+  }
+  /* Os campos ficam no HTML de cada loja; os botões entram por aqui para valer em todas. */
+  function montarEntrega() {
+    var f = $("#form"), cep = f.cep.closest("label");
+    camposEndereco = [cep, $("#cep-status"), f.rua.closest("label"), f.numero.closest(".duas"), f.bairro.closest("label"), f.referencia.closest("label")];
+    cep.insertAdjacentHTML("beforebegin", '<div id="recebe" hidden><h3>Como quer receber</h3><div class="opcoes" id="recebe-opcoes"></div></div><p class="caixa-retirada" id="recebe-info" hidden></p>');
+    f.referencia.closest("label").insertAdjacentHTML("afterend", '<div id="fretes" hidden aria-live="polite"><h3>Frete</h3><p class="dica" id="frete-aviso"></p><div class="opcoes" id="frete-opcoes"></div></div>');
+  }
+  function escolherEntrega(tipo) {
+    var ativas = entregasAtivas();
+    entrega = ativas.indexOf(tipo) >= 0 ? tipo : ativas[0] || "local";
+    $("#recebe").hidden = ativas.length < 2;
+    $("#recebe-opcoes").innerHTML = ativas.map(function (k) {
+      return '<button type="button" data-entrega="' + k + '"' + (k === entrega ? ' class="sel"' : "") + ">" + NOMES_ENTREGA[k] + "</button>";
+    }).join("");
+    camposEndereco.forEach(function (c) { c.hidden = entrega === "retirada"; });
+    var e = C.entregas || {};
+    $("#recebe-info").hidden = entrega !== "retirada";
+    $("#recebe-info").textContent = "Retire em: " + (e.endereco || C.nomeLoja) + (e.info ? "\n" + e.info : "") + "\nA loja avisa quando estiver pronto.";
+    $("#fretes").hidden = entrega !== "correios";
+    desenharPagamentos();
+    escolherPagamento(pagamento);
+  }
+  function buscarFrete() {
+    if (entrega !== "correios") return;
+    var cep = soDigitos($("#form").cep.value), itens = Object.keys(carrinho).map(function (k) { return { id: carrinho[k].id, qtd: carrinho[k].qtd }; });
+    if (cep.length !== 8 || !itens.length) { fretes = null; freteChave = ""; desenharFretes(); return; }
+    var chave = cep + JSON.stringify(itens);
+    if (chave === freteChave) return;
+    freteChave = chave; fretes = null;
+    desenharFretes();
+    clearTimeout(freteTimer);
+    freteTimer = setTimeout(function () {
+      var pronto = function (lista) {
+        if (chave !== freteChave) return; // o cliente já mudou o CEP ou o carrinho
+        fretes = lista;
+        if (!lista.some(function (o) { return o.id === freteSel; })) freteSel = lista.length ? lista[0].id : "";
+        desenharPedido();
+      };
+      fetch(C.apiUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" }, body: JSON.stringify({ acao: "frete", cep: cep, itens: itens }) })
+        .then(function (r) { return r.json(); })
+        .then(function (j) { pronto(j && j.ok && j.opcoes || []); })
+        .catch(function () { pronto([]); });
+    }, 500);
+  }
+  function freteEscolhido() { return (fretes || []).filter(function (o) { return o.id === freteSel; })[0] || null; }
+  function desenharFretes() {
+    $("#frete-aviso").textContent = !freteChave ? "Preencha o CEP para ver o valor." : !fretes ? "Calculando o frete…" :
+      fretes.length ? "" : "Não consegui calcular o frete agora. Envie o pedido: a loja informa o valor antes de enviar.";
+    $("#frete-opcoes").innerHTML = (fretes || []).map(function (o) {
+      return '<button type="button" data-frete="' + esc(o.id) + '"' + (o.id === freteSel ? ' class="sel"' : "") + ">" + esc(o.nome) + " · " + brl(o.preco) +
+        (o.prazo ? "<small>até " + o.prazo + (o.prazo === 1 ? " dia útil" : " dias úteis") + "</small>" : "") + "</button>";
+    }).join("");
+  }
+  /* Preço do frete mudou entre a tela e o envio: cota de novo. */
+  function recotar(j) { if (j && j.frete) { freteChave = ""; buscarFrete(); } }
+  function nomeTaxa() { return entrega === "retirada" ? "Retirada na loja" : entrega === "correios" ? "Frete" : "Entrega"; }
+
   function taxa(bairro) {
+    if (entrega === "retirada") return 0;
+    if (entrega === "correios") { var o = freteEscolhido(); return o ? o.preco : null; }
     if (C.taxas) { // tabela de bairros do painel
       var alvo = slug(bairro || "").replace(/^-|-$/g, "");
       for (var i = 0; i < C.taxas.bairros.length; i++) if (slug(C.taxas.bairros[i].nome).replace(/^-|-$/g, "") === alvo) return Number(C.taxas.bairros[i].taxa);
@@ -208,13 +275,16 @@
         '<span class="n">' + it.qtd + '</span><button type="button" class="mais" data-chave="' + esc(k) + '" data-delta="1" aria-label="Adicionar um">+</button></span>' +
         '<span class="valor">' + brl(it.preco * it.qtd) + "</span></li>";
     }).join("");
-    var t = taxa($("#form").bairro.value);
+    buscarFrete();
+    if (entrega === "correios") desenharFretes();
+    var t = taxa($("#form").bairro.value), falta = entrega === "correios" ? " + frete" : " + entrega";
+    $("#r-taxa").previousElementSibling.textContent = nomeTaxa();
     $("#r-sub").textContent = brl(subtotal());
     $("#r-taxa").textContent = t === null ? "a combinar" : t === 0 ? "grátis" : brl(t);
-    $("#r-total").textContent = brl(subtotal() + (t || 0)) + (t === null ? " + entrega" : "");
-    $("#aviso-taxa").hidden = !(ONLINE[pagamento] && t === null);
+    $("#r-total").textContent = brl(subtotal() + (t || 0)) + (t === null ? falta : "");
+    $("#aviso-taxa").hidden = entrega === "correios" || !(ONLINE[pagamento] && t === null);
     if (!$("#enviar").disabled) $("#enviar").textContent = textoEnviar();
-    $("#rodape-total").textContent = brl(subtotal() + (t || 0)) + (t === null ? " + entrega" : "");
+    $("#rodape-total").textContent = brl(subtotal() + (t || 0)) + (t === null ? falta : "");
   }
 
   function abrirPainel() {
@@ -246,8 +316,11 @@
   function formasDisponiveis() {
     var f = C.formas || { entrega: true };
     var online = Object.keys(ONLINE).filter(function (k) { return f[ONLINE[k]]; });
-    var entrega = f.entrega ? C.formasPagamento.filter(function (x) { return !(f.pix && x === "Pix"); }) : [];
-    return online.concat(entrega);
+    var fora = f.entrega ? C.formasPagamento.filter(function (x) { return !(f.pix && x === "Pix"); }) : [];
+    if (entrega === "retirada") fora = fora.map(function (x) { return x.replace("na entrega", "na retirada"); });
+    // Pelos Correios não dá para receber na porta: sem pagamento online, é Pix por chave ou combinado com a loja.
+    if (entrega === "correios") fora = f.entrega ? (C.chavePix && fora.indexOf("Pix") >= 0 ? ["Pix"] : []).concat("Combinar com a loja") : [];
+    return online.concat(fora);
   }
   function escolherPagamento(f) {
     pagamento = f;
@@ -300,6 +373,7 @@
     ["nome", "cep", "rua", "numero", "bairro", "complemento", "referencia", "nascimento", "email"].forEach(function (c) {
       if (d[c] && f[c] && !f[c].value) f[c].value = d[c];
     });
+    if (d.cidade && soDigitos(d.cep) === soDigitos(f.cep.value)) cidade = d.cidade;
     desenharPedido();
   }
 
@@ -327,14 +401,16 @@
     var f = $("#form");
     var cep = soDigitos(f.cep.value).slice(0, 8);
     f.cep.value = cep.length > 5 ? cep.slice(0, 5) + "-" + cep.slice(5) : cep;
+    if (entrega === "correios") desenharPedido();
     if (cep.length !== 8 || cep === ultimoCep) return;
-    ultimoCep = cep;
+    ultimoCep = cep; cidade = "";
     var st = $("#cep-status");
     st.textContent = "Buscando endereço…";
     fetch("https://viacep.com.br/ws/" + cep + "/json/")
       .then(function (r) { return r.json(); })
       .then(function (j) {
         if (!j || j.erro) { st.textContent = "CEP não encontrado. Preencha o endereço abaixo."; return; }
+        cidade = j.localidade ? j.localidade + "/" + j.uf : "";
         if (j.logradouro) f.rua.value = j.logradouro;
         if (j.bairro) f.bairro.value = j.bairro;
         st.textContent = (j.localidade ? j.localidade + "/" + j.uf : "") + (j.logradouro ? "" : " · CEP geral da cidade, preencha a rua");
@@ -362,12 +438,14 @@
     });
     linhas.push("");
     linhas.push("Produtos: " + brl(subtotal()));
-    linhas.push("Entrega: " + (t === null ? "a combinar" : brl(t)));
-    linhas.push("*Total: " + brl(subtotal() + (t || 0)) + (t === null ? " + entrega" : "") + "*");
+    var o = freteEscolhido();
+    if (entrega === "retirada") linhas.push("*Retirada na loja*");
+    else linhas.push(nomeTaxa() + (entrega === "correios" ? " (" + (o ? o.nome : "Correios") + ")" : "") + ": " + (t === null ? "a combinar" : brl(t)));
+    linhas.push("*Total: " + brl(subtotal() + (t || 0)) + (t === null ? (entrega === "correios" ? " + frete" : " + entrega") : "") + "*");
     linhas.push("");
     linhas.push("*Cliente:* " + d.nome);
-    linhas.push("*Endereço:* " + d.endereco + (d.complemento ? ", " + d.complemento : "") + " — " + d.bairro + (d.cep ? " (CEP " + d.cep + ")" : ""));
-    if (d.referencia) linhas.push("*Referência:* " + d.referencia);
+    if (entrega !== "retirada") linhas.push("*Endereço:* " + d.endereco + (d.complemento ? ", " + d.complemento : "") + " — " + d.bairro + (entrega === "correios" && d.cidade ? ", " + d.cidade : "") + (d.cep ? " (CEP " + d.cep + ")" : ""));
+    if (d.referencia && entrega !== "retirada") linhas.push("*Referência:* " + d.referencia);
     linhas.push("*Pagamento:* " + d.pagamento + (d.troco ? " (troco para R$ " + d.troco + ")" : ""));
     if (d.obs) linhas.push("*Obs.:* " + d.obs);
     return linhas.join("\n");
@@ -377,7 +455,7 @@
     ev.preventDefault();
     var f = $("#form");
     var d = {
-      telefone: f.telefone.value.trim(), nome: f.nome.value.trim(), cep: f.cep.value.trim(),
+      telefone: f.telefone.value.trim(), nome: f.nome.value.trim(), cep: f.cep.value.trim(), cidade: cidade,
       rua: f.rua.value.trim(), numero: f.numero.value.trim(),
       bairro: f.bairro.value.trim(), complemento: f.complemento.value.trim(), referencia: f.referencia.value.trim(),
       nascimento: f.nascimento.value.trim(), email: f.email.value.trim(),
@@ -387,8 +465,10 @@
     var erro = "";
     if (soDigitos(d.telefone).length < 10) erro = "Informe seu WhatsApp com DDD.";
     else if (!d.nome) erro = "Informe seu nome.";
-    else if (!d.rua || !d.numero || !d.bairro) erro = "Informe rua, número e bairro.";
+    else if (entrega === "correios" && soDigitos(d.cep).length !== 8) erro = "Informe o CEP para calcular o frete.";
+    else if (entrega !== "retirada" && (!d.rua || !d.numero || !d.bairro)) erro = "Informe rua, número e bairro.";
     else if (d.nascimento && !nascimentoValido(d.nascimento)) erro = "Data de nascimento: use dia/mês/ano, ex.: 15/08/1990.";
+    else if (entrega === "correios" && !fretes) erro = "Só um instante: estou calculando o frete.";
     else if (!d.pagamento) erro = "Escolha a forma de pagamento.";
     else if (ONLINE[pagamento] && !/^[a-z0-9][\w.+-]*@[a-z0-9.-]+\.[a-z]{2,}$/i.test(d.email)) erro = "Informe seu e-mail. O Mercado Pago pede para gerar o pagamento.";
     else if (C.pedidoMinimo && subtotal() < C.pedidoMinimo) erro = "O pedido mínimo é " + brl(C.pedidoMinimo) + ".";
@@ -396,23 +476,24 @@
     if (erro) return;
 
     salvar(P + "cliente", d);
-    var t = taxa(d.bairro);
+    var t = taxa(d.bairro), como = { entrega: entrega, frete: entrega === "correios" ? freteSel : "" };
     var itens = Object.keys(carrinho).map(function (k) { return carrinho[k]; });
     var btn = $("#enviar");
-    if (ONLINE[pagamento]) { enviarOnline(d, itens, btn); return; }
+    if (ONLINE[pagamento]) { enviarOnline(d, itens, btn, como, t); return; }
     btn.disabled = true;
     btn.textContent = "Preparando seu pedido…";
     // Loja que não vende esgotado: a planilha confirma o estoque antes de o cliente ir para o WhatsApp.
-    if (C.bloqueia && C.apiUrl) {
-      var tent = tentativaDe([d, itens]);
+    if ((C.bloqueia || entrega === "correios") && C.apiUrl) { // no frete, a planilha também confirma o valor
+      var tent = tentativaDe([d, itens, como, t]);
       fetch(C.apiUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-        body: JSON.stringify({ acao: "pedido", pid: tent.pid, cliente: d, itens: itens, taxa: t, origem: "cardapio" }) })
+        body: JSON.stringify({ acao: "pedido", pid: tent.pid, cliente: d, itens: itens, entrega: como.entrega, frete: como.frete, taxa: t, origem: "cardapio" }) })
         .then(function (r) { return r.json(); })
         .then(function (j) {
           if (!j || !j.ok) {
             btn.disabled = false; btn.textContent = textoEnviar();
             $("#erro").textContent = j && j.mostrar ? j.erro : "Não consegui registrar o pedido. Tente de novo.";
             if (j && j.estoque) carregarProdutosDaPlanilha(true);
+            recotar(j);
             return;
           }
           localStorage.removeItem(P + "tentativa");
@@ -421,7 +502,7 @@
         .catch(function () { btn.disabled = false; btn.textContent = textoEnviar(); $("#erro").textContent = "Sem resposta da loja. Confira sua internet e tente de novo."; });
       return;
     }
-    var pedido = { acao: "pedido", pid: novoPid(), criado: Date.now(), cliente: d, itens: itens, subtotal: subtotal(), taxa: t, origem: "cardapio" };
+    var pedido = { acao: "pedido", pid: novoPid(), criado: Date.now(), cliente: d, itens: itens, subtotal: subtotal(), entrega: como.entrega, frete: como.frete, taxa: t, origem: "cardapio" };
 
     // Mostra a tela final na hora; o número do pedido entra na mensagem assim que a planilha responde.
     function linkWhats(numero) {
@@ -455,17 +536,17 @@
     return tent;
   }
   var pagPid = "", pagTimer = 0, pagInicio = 0, pagFinal = false, pagTela = "";
-  function enviarOnline(d, itens, btn) {
+  function enviarOnline(d, itens, btn, como, t) {
     // O código do pedido é o mesmo enquanto o carrinho não muda: se a internet cair e o cliente tentar de novo, não duplica.
-    var tent = tentativaDe([d, itens]);
+    var tent = tentativaDe([d, itens, como, t]);
     btn.disabled = true;
     btn.textContent = "Preparando o pagamento…";
     var falha = function (msg) { $("#erro").textContent = msg; btn.disabled = false; btn.textContent = textoEnviar(); };
     fetch(C.apiUrl, { method: "POST", headers: { "Content-Type": "text/plain;charset=utf-8" },
-      body: JSON.stringify({ acao: "pedido", pid: tent.pid, online: ONLINE[pagamento], cliente: d, itens: itens, origem: "cardapio" }) })
+      body: JSON.stringify({ acao: "pedido", pid: tent.pid, online: ONLINE[pagamento], cliente: d, itens: itens, entrega: como.entrega, frete: como.frete, taxa: t, origem: "cardapio" }) })
       .then(function (r) { return r.json(); })
       .then(function (j) {
-        if (!j || !j.ok) { falha(j && j.mostrar ? j.erro : "Não consegui registrar o pedido. Tente de novo."); if (j && j.estoque) carregarProdutosDaPlanilha(true); return; }
+        if (!j || !j.ok) { falha(j && j.mostrar ? j.erro : "Não consegui registrar o pedido. Tente de novo."); if (j && j.estoque) carregarProdutosDaPlanilha(true); recotar(j); return; }
         localStorage.removeItem(P + "tentativa");
         carrinho = {};
         sugVista = false;
@@ -529,7 +610,7 @@
     if (!j || !j.ok) { tela = "nada"; pagFinal = true; localStorage.removeItem(P + "pagando"); h = "<h3>Pedido não encontrado</h3><p>Fale com a loja pelo WhatsApp.</p>" + botaoLoja("Olá! Preciso de ajuda com meu pedido."); }
     else {
       cab = '<p class="pag-num">Pedido #' + j.numero + "</p>" + (j.teste ? '<p class="pag-teste">Modo de teste: nenhum valor é cobrado de verdade.</p>' : "");
-      var valor = '<p class="pag-valor">' + brl(j.total) + "</p><p class=\"pag-det\">Produtos " + brl(j.subtotal) + " · Entrega " + (j.taxa ? brl(j.taxa) : "grátis") + "</p>";
+      var valor = '<p class="pag-valor">' + brl(j.total) + "</p><p class=\"pag-det\">Produtos " + brl(j.subtotal) + " · " + (j.entrega === "retirada" ? "Retirada na loja" : (j.entrega === "correios" ? "Frete " : "Entrega ") + (j.taxa ? brl(j.taxa) : "grátis")) + "</p>";
       var outra = j.forma === "pix" ? "cartao" : "pix";
       var trocar = j.formas && j.formas[outra] ? '<button type="button" class="link" data-novo-pag="' + outra + '">' + (outra === "pix" ? "Prefiro pagar com Pix" : "Prefiro pagar com cartão de crédito") + "</button>" : "";
       if (j.situacao === "Pago" && j.status !== "Cancelado") {
@@ -540,7 +621,7 @@
         h = cab + "<h3>" + (j.status === "Cancelado" ? "Pedido cancelado" : "Precisamos conferir este pagamento") + "</h3><p>" + (j.situacao === "Pago" ? "O pagamento foi feito. A loja vai cuidar da devolução." : "Fale com a loja pelo WhatsApp.") + "</p>" + botaoLoja("Olá! É sobre o pedido #" + j.numero + ".");
       } else if (j.status === "Novo") {
         tela = "taxa";
-        h = cab + "<h3>Pedido recebido</h3><p>A loja vai informar a taxa de entrega do seu bairro e mandar o link de pagamento no seu WhatsApp. Se preferir, deixe esta tela aberta: o pagamento aparece aqui.</p>" + botaoLoja("Olá! Fiz o pedido #" + j.numero + " e estou esperando a taxa de entrega.", "Falar com a loja");
+        h = cab + "<h3>Pedido recebido</h3><p>A loja vai informar " + (j.entrega === "correios" ? "o frete" : "a taxa de entrega do seu bairro") + " e mandar o link de pagamento no seu WhatsApp. Se preferir, deixe esta tela aberta: o pagamento aparece aqui.</p>" + botaoLoja("Olá! Fiz o pedido #" + j.numero + " e estou esperando " + (j.entrega === "correios" ? "o frete" : "a taxa de entrega") + ".", "Falar com a loja");
       } else if (j.status === "Não pago" || j.situacao === "Vencido") {
         tela = "vencido";
         h = cab + valor + "<h3>O pagamento não foi concluído</h3><p>O prazo acabou ou o cartão não passou. Se você já pagou, espere um minuto nesta tela.</p>" + '<button type="button" class="enviar" data-novo-pag="' + j.forma + '">Tentar de novo</button>' + trocar;
@@ -674,8 +755,8 @@
         if (j && j.ok && j.formas) {
           C.formas = j.formas;
           C.taxas = j.taxas && (j.taxas.bairros.length || j.taxas.outros !== null) ? j.taxas : null;
-          desenharPagamentos();
-          escolherPagamento(pagamento);
+          C.entregas = j.entregas;
+          escolherEntrega(entrega);
         }
         if (j && j.ok && j.produtos && j.produtos.length) {
           produtos = j.produtos;
@@ -701,6 +782,8 @@
     if (b.id === "pag-copiar") { copiarPix(b, b.getAttribute("data-copia")); return; }
     if (b.id === "faixa-pagar") { var g = pagando(); if (g) abrirPagamento(g.pid); return; }
     if (b.hasAttribute("data-novo-pag")) { novoPagamento(b.getAttribute("data-novo-pag")); return; }
+    if (b.hasAttribute("data-entrega")) { escolherEntrega(b.getAttribute("data-entrega")); return; }
+    if (b.hasAttribute("data-frete")) { freteSel = b.getAttribute("data-frete"); desenharPedido(); return; }
     if (b.hasAttribute("data-pag")) { escolherPagamento(b.getAttribute("data-pag")); return; }
     if (b.hasAttribute("data-chave")) { mudar(b.getAttribute("data-chave"), +b.getAttribute("data-delta")); return; }
     var art = b.closest(".produto");
@@ -741,6 +824,7 @@
 
   // Início
   if (C.central) { var guardada = carregar(P + "loja"); if (guardada) vestirLoja(guardada); }
+  montarEntrega();
   var cli = carregar(P + "cliente");
   if (cli) { preencherCliente(cli); $("#form").telefone.value = cli.telefone || ""; }
   desenharCategorias();
