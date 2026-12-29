@@ -40,14 +40,14 @@
     var precos = (p.vars || []).map(function (v) { return v.preco || p.preco; }), menor = Math.min.apply(null, precos);
     var preco = precos.length ? (menor < Math.max.apply(null, precos) ? "<small>a partir de</small> " : "") + brl(menor) : p.troca
       ? brl(p.troca) + " <small>com troca · " + brl(p.preco) + " com garrafa</small>"
-      : brl(p.preco);
+      : p.consultar ? "<small>Preço a consultar</small>" : brl(p.preco);
     return '<article class="produto" data-id="' + esc(p.id) + '">' +
       (p.foto ? '<img class="foto" src="' + esc(p.foto) + '" alt="" loading="lazy" onerror="this.remove()">' : vitrine ? '<div class="sem-foto"></div>' : "") +
       '<div class="info"><h3>' + esc(p.nome) + "</h3>" +
       (p.desc ? '<p class="desc">' + esc(p.desc) + "</p>" : "") +
       '<div class="preco">' + preco + "</div></div>" +
       '<div class="ctrl">' +
-      (p.fim && !n ? '<span class="fim">Esgotado</span>' :
+      (p.consultar ? '<button class="escolher" data-acao="consultar">Consultar</button>' : p.fim && !n ? '<span class="fim">Esgotado</span>' :
         p.vars ? '<button class="escolher" data-acao="mais">' + (n ? n + " no pedido · escolher" : "Escolher") + "</button>" :
         (n ? '<button class="menos" data-acao="menos" aria-label="Tirar um">−</button><span class="n">' + n + "</span>" : "") +
         '<button class="mais" data-acao="mais" aria-label="Adicionar ' + esc(p.nome) + '">+</button>') +
@@ -132,6 +132,19 @@
     if (!carrinho[chave]) carrinho[chave] = { id: p.id, variante: variante || "", nome: nome, preco: preco, qtd: 0 };
     carrinho[chave].qtd++;
     atualizar();
+  }
+
+  /** Produto sem preço: pergunta para a loja. Na demonstração não abre conversa com ninguém. */
+  function consultar(p) {
+    if (C.demo) { avisoDemo("Na loja pronta, este botão abre o WhatsApp da loja perguntando o preço de \"" + p.nome + "\"."); return; }
+    window.open("https://wa.me/" + C.whatsapp + "?text=" + encodeURIComponent("Olá! Qual o preço de \"" + p.nome + "\"?"), "_blank", "noopener");
+  }
+  function avisoDemo(texto) {
+    var cx = document.createElement("div");
+    cx.className = "painel";
+    cx.innerHTML = '<div class="painel-fundo" data-fim></div><section class="mini" role="dialog" aria-modal="true"><h3>Demonstração</h3><p>' + esc(texto) + '</p><button type="button" class="enviar" data-fim>Entendi</button></section>';
+    cx.addEventListener("click", function (e) { e.stopPropagation(); if (e.target.closest("[data-fim]")) cx.remove(); });
+    document.body.appendChild(cx);
   }
 
   function mudar(chave, delta) {
@@ -474,6 +487,7 @@
     else if (C.pedidoMinimo && subtotal() < C.pedidoMinimo) erro = "O pedido mínimo é " + brl(C.pedidoMinimo) + ".";
     $("#erro").textContent = erro;
     if (erro) return;
+    if (C.demo) { avisoDemo("Aqui o pedido chegaria no WhatsApp e no painel da loja, com som de aviso. Nesta página de demonstração nada é enviado nem cobrado."); return; }
 
     salvar(P + "cliente", d);
     var t = taxa(d.bairro), como = { entrega: entrega, frete: entrega === "correios" ? freteSel : "" };
@@ -707,7 +721,7 @@
     Object.keys(carrinho).forEach(function (k) {
       var it = carrinho[k], p = porId[it.id];
       var v = p && varianteDe(p, it.variante);
-      if (!p || p.fim || (it.variante === "troca" && !p.troca) || (p.vars ? !v || v.fim : /~/.test(it.variante))) { delete carrinho[k]; return; }
+      if (!p || p.fim || p.consultar || (it.variante === "troca" && !p.troca) || (p.vars ? !v || v.fim : /~/.test(it.variante))) { delete carrinho[k]; return; }
       var novo = dadosItem(p, it.variante);
       it.preco = novo.preco; it.nome = novo.nome;
     });
@@ -726,11 +740,21 @@
     $("#logo").alt = C.nomeLoja; $("#nome-loja").textContent = C.nomeLoja;
     $("#slogan").textContent = cfg.slogan || ""; $("#slogan").hidden = !cfg.slogan;
     document.body.classList.toggle("vitrine", !!t.vitrine);
+    marcarDemo(!!cfg.demo);
     if (t.obs) $("#form").obs.placeholder = t.obs;
     C.catalogo = (t.catalogo || "catálogo").toLowerCase();
     C.vrag.frase = "Quer um " + C.catalogo + " assim no seu negócio?";
     Array.prototype.forEach.call(document.querySelectorAll("[data-voltar]"), function (b) { b.textContent = "Voltar ao " + C.catalogo; });
     desenharRodape();
+  }
+  /** Faixa no topo e fora do Google enquanto for demonstração. */
+  function marcarDemo(sim) {
+    C.demo = sim;
+    var f = $("#faixa-demo"), m = $("meta[name=robots]");
+    if (sim && !f) { f = document.createElement("p"); f.id = "faixa-demo"; f.className = "faixa-demo"; f.textContent = "Demonstração feita pela VRAG. Não recebe pedidos."; document.body.insertBefore(f, document.body.firstChild); }
+    if (!sim && f) f.remove();
+    if (sim && !m) { m = document.createElement("meta"); m.name = "robots"; m.content = "noindex"; document.head.appendChild(m); }
+    if (!sim && m) m.remove();
   }
   function lojaFora() {
     try { localStorage.removeItem(P + "loja"); localStorage.removeItem(P + "produtos"); } catch (e) {}
@@ -772,7 +796,7 @@
   /* ---------- Eventos ---------- */
   document.addEventListener("click", function (e) {
     var b = e.target.closest("button, [data-fechar], [data-fechar-troca]");
-    if (!b && e.target.closest(".vitrine .produto .foto")) b = e.target.closest(".produto").querySelector("[data-acao=mais]"); // na vitrine, tocar na foto também escolhe
+    if (!b && e.target.closest(".vitrine .produto .foto")) b = e.target.closest(".produto").querySelector("[data-acao=mais],[data-acao=consultar]"); // na vitrine, tocar na foto também escolhe
     if (!b) return;
     if (b.hasAttribute("data-fechar")) { fecharPainel(); return; }
     if (b.hasAttribute("data-fechar-troca")) { $("#troca").hidden = true; return; }
@@ -790,6 +814,7 @@
     if (!art) return;
     var p = produtos.filter(function (x) { return x.id === art.getAttribute("data-id"); })[0];
     if (!p) return;
+    if (p.consultar) { consultar(p); return; }
     if (b.getAttribute("data-acao") === "menos") { tirarUm(p.id); return; }
     if (p.fim) return;
     if (p.vars) { abrirEscolha(p); return; }
