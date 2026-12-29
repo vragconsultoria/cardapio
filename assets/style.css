@@ -230,6 +230,8 @@ a.enviar{display:block;text-decoration:none;text-align:center;margin-bottom:8px}
 
 /* Lojas da central: logo de qualquer formato sobre fundo claro */
 .logo-loja{width:auto;max-width:min(320px,80vw);max-height:150px;background:#fff;padding:10px 14px}
+/* No computador a tela tem menos pontos: logo maior para as letras pequenas ficarem legíveis */
+@media (min-width:640px){.logo-loja{max-width:460px;max-height:240px}}
 .nome-loja{color:#fff;font-size:24px;margin:10px 0}
 .aviso-loja{max-width:420px;margin:60px auto;padding:0 20px;text-align:center;color:var(--cinza)}
 .faixa-demo{margin:0;padding:8px 14px;background:#fff3cd;color:#5c4400;font-size:14px;font-weight:600;text-align:center}
